@@ -1,0 +1,55 @@
+# Luka's two services with Mosquitto as a stand-in broker, to try them on their own:
+#   docker compose -f ml/docker-compose.yml up --build
+#   docker compose -f ml/docker-compose.yml exec mosquitto mosquitto_sub -v -t 'home/residents/+/activity'
+#   http://localhost:8010/docs                                   (the model service's HTTP side)
+#   docker compose -f ml/docker-compose.yml run --rm smoke       (end-to-end check)
+# The first start downloads the replay days of the dataset (about 245 MB) into the volume
+# replay-data; REPLAY_DATA=./data uses an already prepared ml/data instead.
+# In the team's compose, leave mosquitto out and set MQTT_HOST to the team's broker (ml/INTERFACE.md).
+x-ml: &ml
+  build: .
+  image: dte-ml:latest
+  environment: &env
+    MQTT_HOST: ${MQTT_HOST:-mosquitto}
+    MQTT_PORT: ${MQTT_PORT:-1883}
+  restart: unless-stopped
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    command: mosquitto -c /mosquitto-no-auth.conf
+    ports: ["1883:1883"]
+    restart: unless-stopped
+
+  replay:
+    <<: *ml
+    command: python -m ml.service.replay
+    environment:
+      <<: *env
+      REPLAY_SPEED: ${REPLAY_SPEED:-60}
+      REPLAY_DAYS: ${REPLAY_DAYS:-48-62}
+    volumes:
+      - ${REPLAY_DATA:-replay-data}:/data
+    depends_on: [mosquitto]
+
+  ml:
+    <<: *ml
+    command: python -m ml.service
+    ports: ["8010:8010"]
+    depends_on: [mosquitto]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  smoke:
+    <<: *ml
+    command: python -m ml.service.smoke
+    volumes:
+      - ${REPLAY_DATA:-replay-data}:/data
+    restart: "no"
+    profiles: [check]
+
+volumes:
+  replay-data:

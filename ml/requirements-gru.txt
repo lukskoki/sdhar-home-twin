@@ -1,0 +1,3 @@
+# Only for the GRU in ml.compare; the twin itself does not need PyTorch.
+-r requirements.txt
+torch>=2.2

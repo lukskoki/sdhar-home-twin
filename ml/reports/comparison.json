@@ -1,0 +1,2661 @@
+{
+ "meta": {
+  "quick": false,
+  "started": "2026-11-28 22:06",
+  "split": {
+   "train_days": [
+    1,
+    40
+   ],
+   "val_days": [
+    41,
+    47
+   ],
+   "test_days": [
+    48,
+    62
+   ]
+  },
+  "minutes": {
+   "train": 105208,
+   "val": 17989,
+   "test": 41091
+  },
+  "features": 158,
+  "class_weights": {
+   "BATHROOM ACTIVITY": 3.76,
+   "CHORES": 10.49,
+   "COOK": 6.88,
+   "DISHWASHING": 21.26,
+   "DRESS": 11.4,
+   "EAT": 2.87,
+   "LAUNDRY": 24.55,
+   "MAKE SIMPLE FOOD": 8.16,
+   "MEDITATE": 28.28,
+   "OUT HOME": 1.0,
+   "PET": 20.6,
+   "READ": 3.76,
+   "RELAX": 3.6,
+   "SHOWER": 8.56,
+   "SLEEP": 1.12,
+   "TAKE MEDS": 24.91,
+   "WATCH TV": 2.46,
+   "WORK": 5.46,
+   "OTHER": 2.83
+  },
+  "model_features": 154,
+  "seconds": 179
+ },
+ "features": {
+  "all features": {
+   "features": 158,
+   "fit_seconds": 9.4,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8956,
+    "balanced_accuracy": 0.6413,
+    "macro_f1": 0.6225,
+    "f1_eat": 0.7922,
+    "f1_take_meds": 0.6316,
+    "accuracy_pm10min": 0.9132
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8676,
+    "balanced_accuracy": 0.5403,
+    "macro_f1": 0.5592,
+    "f1_eat": 0.7958,
+    "f1_take_meds": 0.5806,
+    "accuracy_pm10min": 0.889
+   },
+   "trees_per_class": 60,
+   "out_of_range_share": {
+    "val": 0.0089,
+    "test": 0.7422
+   }
+  },
+  "without absolute temperature/humidity": {
+   "features": 154,
+   "fit_seconds": 9.5,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   },
+   "trees_per_class": 69,
+   "out_of_range_share": {
+    "val": 0.0054,
+    "test": 0.0153
+   }
+  },
+  "dropped": [
+   "temp_th1",
+   "temp_th2",
+   "humi_th1",
+   "humi_th2"
+  ],
+  "chosen": "without absolute temperature/humidity",
+  "rule": "drop the levels unless validation macro-F1 falls by more than 0.01"
+ },
+ "models": {
+  "prior": {
+   "name": "hour-of-day prior",
+   "family": "baseline",
+   "features": 154,
+   "fit_seconds": 0.0,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.7034,
+    "balanced_accuracy": 0.1273,
+    "macro_f1": 0.1227,
+    "f1_eat": 0.3488,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.7397
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.6032,
+    "balanced_accuracy": 0.1189,
+    "macro_f1": 0.1125,
+    "f1_eat": 0.4241,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.6373
+   },
+   "latency_ms_per_minute": 0.15,
+   "per_user_test": {
+    "user1": {
+     "minutes": 20556,
+     "accuracy": 0.6333,
+     "macro_f1": 0.1553
+    },
+    "user2": {
+     "minutes": 20535,
+     "accuracy": 0.573,
+     "macro_f1": 0.088
+    }
+   }
+  },
+  "logreg": {
+   "name": "logistic regression",
+   "family": "statistical",
+   "features": 154,
+   "fit_seconds": 1.9,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8502,
+    "balanced_accuracy": 0.5845,
+    "macro_f1": 0.4939,
+    "f1_eat": 0.6555,
+    "f1_take_meds": 0.3158,
+    "accuracy_pm10min": 0.8692
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.7848,
+    "balanced_accuracy": 0.51,
+    "macro_f1": 0.4815,
+    "f1_eat": 0.6474,
+    "f1_take_meds": 0.4286,
+    "accuracy_pm10min": 0.8103
+   },
+   "latency_ms_per_minute": 0.15,
+   "per_user_test": {
+    "user1": {
+     "minutes": 20556,
+     "accuracy": 0.8244,
+     "macro_f1": 0.5504
+    },
+    "user2": {
+     "minutes": 20535,
+     "accuracy": 0.7451,
+     "macro_f1": 0.4502
+    }
+   }
+  },
+  "forest": {
+   "name": "random forest",
+   "family": "classical ML",
+   "features": 154,
+   "fit_seconds": 2.2,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9062,
+    "balanced_accuracy": 0.6009,
+    "macro_f1": 0.5939,
+    "f1_eat": 0.7989,
+    "f1_take_meds": 0.6316,
+    "accuracy_pm10min": 0.9223
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8648,
+    "balanced_accuracy": 0.5249,
+    "macro_f1": 0.5494,
+    "f1_eat": 0.7828,
+    "f1_take_meds": 0.6207,
+    "accuracy_pm10min": 0.8851
+   },
+   "latency_ms_per_minute": 15.16,
+   "per_user_test": {
+    "user1": {
+     "minutes": 20556,
+     "accuracy": 0.8999,
+     "macro_f1": 0.6434
+    },
+    "user2": {
+     "minutes": 20535,
+     "accuracy": 0.8296,
+     "macro_f1": 0.5094
+    }
+   }
+  },
+  "lightgbm": {
+   "name": "LightGBM",
+   "family": "classical ML",
+   "features": 154,
+   "fit_seconds": 9.5,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   },
+   "trees_per_class": 69,
+   "latency_ms_per_minute": 0.31,
+   "per_user_test": {
+    "user1": {
+     "minutes": 20556,
+     "accuracy": 0.899,
+     "macro_f1": 0.6544
+    },
+    "user2": {
+     "minutes": 20535,
+     "accuracy": 0.84,
+     "macro_f1": 0.5297
+    }
+   }
+  },
+  "gru": {
+   "name": "GRU (30 min sequence)",
+   "family": "deep learning",
+   "features": 59,
+   "window_minutes": 30,
+   "fit_seconds": 15.1,
+   "epochs": [
+    {
+     "epoch": 1,
+     "loss": 1.0527,
+     "val_macro_f1": 0.5103,
+     "seconds": 2.4
+    },
+    {
+     "epoch": 2,
+     "loss": 0.4821,
+     "val_macro_f1": 0.5226,
+     "seconds": 2.4
+    },
+    {
+     "epoch": 3,
+     "loss": 0.3271,
+     "val_macro_f1": 0.5451,
+     "seconds": 2.3
+    },
+    {
+     "epoch": 4,
+     "loss": 0.2574,
+     "val_macro_f1": 0.5204,
+     "seconds": 2.4
+    },
+    {
+     "epoch": 5,
+     "loss": 0.2195,
+     "val_macro_f1": 0.5225,
+     "seconds": 2.4
+    },
+    {
+     "epoch": 6,
+     "loss": 0.1857,
+     "val_macro_f1": 0.5216,
+     "seconds": 2.9
+    }
+   ],
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8703,
+    "balanced_accuracy": 0.6081,
+    "macro_f1": 0.5451,
+    "f1_eat": 0.7603,
+    "f1_take_meds": 0.5455,
+    "accuracy_pm10min": 0.8887
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.7998,
+    "balanced_accuracy": 0.4974,
+    "macro_f1": 0.4603,
+    "f1_eat": 0.7534,
+    "f1_take_meds": 0.3571,
+    "accuracy_pm10min": 0.8236
+   },
+   "latency_ms_per_minute": 0.26,
+   "per_user_test": {
+    "user1": {
+     "minutes": 20556,
+     "accuracy": 0.8369,
+     "macro_f1": 0.5642
+    },
+    "user2": {
+     "minutes": 20535,
+     "accuracy": 0.7626,
+     "macro_f1": 0.3941
+    }
+   }
+  },
+  "chosen": "lightgbm",
+  "rule": "highest validation macro-F1 among the models the twin can run without PyTorch",
+  "authors": {
+   "name": "dataset authors' predictions",
+   "family": "baseline",
+   "coverage": 0.9718,
+   "test": {
+    "minutes": 39934,
+    "accuracy": 0.7247,
+    "balanced_accuracy": 0.2426,
+    "macro_f1": 0.2478,
+    "f1_eat": 0.2394,
+    "f1_take_meds": 0.2222,
+    "accuracy_pm10min": 0.7592
+   },
+   "ours_on_same_minutes": {
+    "minutes": 39934,
+    "accuracy": 0.878,
+    "balanced_accuracy": 0.5779,
+    "macro_f1": 0.5847,
+    "f1_eat": 0.784,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.897
+   }
+  }
+ },
+ "representations": {
+  "time snapshot (LightGBM)": {
+   "features": 59,
+   "fit_seconds": 7.2,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8492,
+    "balanced_accuracy": 0.5426,
+    "macro_f1": 0.493,
+    "f1_eat": 0.6609,
+    "f1_take_meds": 0.5,
+    "accuracy_pm10min": 0.8663
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8387,
+    "balanced_accuracy": 0.475,
+    "macro_f1": 0.4826,
+    "f1_eat": 0.6641,
+    "f1_take_meds": 0.48,
+    "accuracy_pm10min": 0.8604
+   },
+   "trees_per_class": 50
+  },
+  "sliding windows (LightGBM)": {
+   "features": 154,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   }
+  },
+  "time series (GRU on snapshots)": {
+   "features": 59,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8703,
+    "balanced_accuracy": 0.6081,
+    "macro_f1": 0.5451,
+    "f1_eat": 0.7603,
+    "f1_take_meds": 0.5455,
+    "accuracy_pm10min": 0.8887
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.7998,
+    "balanced_accuracy": 0.4974,
+    "macro_f1": 0.4603,
+    "f1_eat": 0.7534,
+    "f1_take_meds": 0.3571,
+    "accuracy_pm10min": 0.8236
+   }
+  }
+ },
+ "sources": {
+  "time only": {
+   "features": 4,
+   "fit_seconds": 6.5,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.6041,
+    "balanced_accuracy": 0.1699,
+    "macro_f1": 0.1654,
+    "f1_eat": 0.4078,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.6334
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.5699,
+    "balanced_accuracy": 0.2123,
+    "macro_f1": 0.1814,
+    "f1_eat": 0.4238,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.6062
+   },
+   "trees_per_class": 52
+  },
+  "+ BLE room": {
+   "features": 21,
+   "fit_seconds": 6.5,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.7963,
+    "balanced_accuracy": 0.4322,
+    "macro_f1": 0.3611,
+    "f1_eat": 0.555,
+    "f1_take_meds": 0.1429,
+    "accuracy_pm10min": 0.8202
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.7605,
+    "balanced_accuracy": 0.3709,
+    "macro_f1": 0.3398,
+    "f1_eat": 0.5661,
+    "f1_take_meds": 0.0377,
+    "accuracy_pm10min": 0.7859
+   },
+   "trees_per_class": 46
+  },
+  "+ ambient sensors": {
+   "features": 152,
+   "fit_seconds": 9.7,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.896,
+    "balanced_accuracy": 0.6536,
+    "macro_f1": 0.6211,
+    "f1_eat": 0.7618,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9127
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8718,
+    "balanced_accuracy": 0.5521,
+    "macro_f1": 0.565,
+    "f1_eat": 0.7815,
+    "f1_take_meds": 0.6667,
+    "accuracy_pm10min": 0.8921
+   },
+   "trees_per_class": 72
+  },
+  "+ wristband (all)": {
+   "features": 154,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   }
+  },
+  "all but BLE": {
+   "features": 136,
+   "fit_seconds": 9.2,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8473,
+    "balanced_accuracy": 0.6529,
+    "macro_f1": 0.6027,
+    "f1_eat": 0.769,
+    "f1_take_meds": 0.6667,
+    "accuracy_pm10min": 0.8654
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8168,
+    "balanced_accuracy": 0.4807,
+    "macro_f1": 0.5108,
+    "f1_eat": 0.7122,
+    "f1_take_meds": 0.5556,
+    "accuracy_pm10min": 0.8385
+   },
+   "trees_per_class": 69
+  },
+  "all but ambient": {
+   "features": 23,
+   "fit_seconds": 7.3,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8168,
+    "balanced_accuracy": 0.408,
+    "macro_f1": 0.3565,
+    "f1_eat": 0.5897,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.8395
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.7708,
+    "balanced_accuracy": 0.3798,
+    "macro_f1": 0.3603,
+    "f1_eat": 0.5553,
+    "f1_take_meds": 0.1333,
+    "accuracy_pm10min": 0.7977
+   },
+   "trees_per_class": 55
+  }
+ },
+ "weights": {
+  "none": {
+   "features": 154,
+   "fit_seconds": 9.4,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9002,
+    "balanced_accuracy": 0.5954,
+    "macro_f1": 0.6071,
+    "f1_eat": 0.7749,
+    "f1_take_meds": 0.6154,
+    "accuracy_pm10min": 0.9198
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8654,
+    "balanced_accuracy": 0.4767,
+    "macro_f1": 0.5127,
+    "f1_eat": 0.7787,
+    "f1_take_meds": 0.4762,
+    "accuracy_pm10min": 0.8876
+   },
+   "trees_per_class": 70
+  },
+  "balanced (inverse frequency, cap 100)": {
+   "features": 154,
+   "fit_seconds": 8.4,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8905,
+    "balanced_accuracy": 0.6842,
+    "macro_f1": 0.5735,
+    "f1_eat": 0.7791,
+    "f1_take_meds": 0.4138,
+    "accuracy_pm10min": 0.9056
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8615,
+    "balanced_accuracy": 0.6285,
+    "macro_f1": 0.5703,
+    "f1_eat": 0.7711,
+    "f1_take_meds": 0.4483,
+    "accuracy_pm10min": 0.88
+   },
+   "trees_per_class": 55
+  },
+  "square root of inverse frequency, cap 30 (used)": {
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   }
+  }
+ },
+ "smoothing": {
+  "none": {
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9056,
+    "balanced_accuracy": 0.6905,
+    "macro_f1": 0.6313,
+    "f1_eat": 0.7952,
+    "f1_take_meds": 0.6,
+    "accuracy_pm10min": 0.9219
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   }
+  },
+  "moving average 3 min (causal)": {
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.9003,
+    "balanced_accuracy": 0.5881,
+    "macro_f1": 0.5658,
+    "f1_eat": 0.7907,
+    "f1_take_meds": 0.1176,
+    "accuracy_pm10min": 0.9247
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8647,
+    "balanced_accuracy": 0.5142,
+    "macro_f1": 0.5305,
+    "f1_eat": 0.7722,
+    "f1_take_meds": 0.2308,
+    "accuracy_pm10min": 0.8919
+   }
+  },
+  "HMM forward filter (causal, live)": {
+   "power": 1.0,
+   "divide_by_prior": true,
+   "val_macro_f1_grid": {
+    "divide power 0.25": 0.4272,
+    "divide power 0.5": 0.4925,
+    "divide power 0.75": 0.5285,
+    "divide power 1.0": 0.5558,
+    "raw power 0.25": 0.4204,
+    "raw power 0.5": 0.4514,
+    "raw power 0.75": 0.475,
+    "raw power 1.0": 0.5136
+   },
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8842,
+    "balanced_accuracy": 0.6158,
+    "macro_f1": 0.5558,
+    "f1_eat": 0.7705,
+    "f1_take_meds": 0.4706,
+    "accuracy_pm10min": 0.9129
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.862,
+    "balanced_accuracy": 0.5234,
+    "macro_f1": 0.5191,
+    "f1_eat": 0.7796,
+    "f1_take_meds": 0.1905,
+    "accuracy_pm10min": 0.8958
+   }
+  },
+  "HMM Viterbi (offline, uses the future)": {
+   "power": 1.0,
+   "val": {
+    "minutes": 17989,
+    "accuracy": 0.8975,
+    "balanced_accuracy": 0.6857,
+    "macro_f1": 0.5954,
+    "f1_eat": 0.7766,
+    "f1_take_meds": 0.5,
+    "accuracy_pm10min": 0.9146
+   },
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8722,
+    "balanced_accuracy": 0.589,
+    "macro_f1": 0.5742,
+    "f1_eat": 0.805,
+    "f1_take_meds": 0.6087,
+    "accuracy_pm10min": 0.8947
+   }
+  },
+  "use_filter": false,
+  "self_transition_mean": 0.8458,
+  "hmm": {
+   "A": [
+    [
+     0.904843,
+     0.001355,
+     0.001355,
+     0.000677,
+     0.001693,
+     0.002032,
+     0.000677,
+     0.00508,
+     0.000339,
+     0.006095,
+     0.000339,
+     0.002032,
+     0.001016,
+     0.011175,
+     0.003048,
+     0.010836,
+     0.00237,
+     0.001016,
+     0.044023
+    ],
+    [
+     0.002519,
+     0.916877,
+     0.005038,
+     0.005038,
+     0.002519,
+     0.005038,
+     0.005038,
+     0.002519,
+     0.002519,
+     0.005038,
+     0.002519,
+     0.002519,
+     0.007557,
+     0.002519,
+     0.002519,
+     0.002519,
+     0.010076,
+     0.005038,
+     0.012594
+    ],
+    [
+     0.003344,
+     0.001115,
+     0.943144,
+     0.001115,
+     0.001115,
+     0.03233,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.001115,
+     0.004459,
+     0.001115,
+     0.001115
+    ],
+    [
+     0.036036,
+     0.009009,
+     0.009009,
+     0.747748,
+     0.009009,
+     0.018018,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.009009,
+     0.018018,
+     0.009009,
+     0.054054
+    ],
+    [
+     0.041298,
+     0.00295,
+     0.00295,
+     0.00295,
+     0.814159,
+     0.00885,
+     0.00295,
+     0.020649,
+     0.0059,
+     0.029499,
+     0.00295,
+     0.011799,
+     0.00295,
+     0.00295,
+     0.0059,
+     0.00295,
+     0.00295,
+     0.00295,
+     0.032448
+    ],
+    [
+     0.01087,
+     0.000198,
+     0.000593,
+     0.001383,
+     0.000395,
+     0.963241,
+     0.000395,
+     0.000198,
+     0.000395,
+     0.000988,
+     0.002767,
+     0.000198,
+     0.001976,
+     0.000593,
+     0.000198,
+     0.000593,
+     0.008498,
+     0.000198,
+     0.006324
+    ],
+    [
+     0.011364,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.727273,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.022727,
+     0.011364,
+     0.011364,
+     0.011364,
+     0.022727,
+     0.045455,
+     0.022727
+    ],
+    [
+     0.00311,
+     0.00311,
+     0.004666,
+     0.001555,
+     0.001555,
+     0.143079,
+     0.001555,
+     0.821151,
+     0.001555,
+     0.001555,
+     0.001555,
+     0.001555,
+     0.00311,
+     0.001555,
+     0.001555,
+     0.001555,
+     0.00311,
+     0.001555,
+     0.001555
+    ],
+    [
+     0.042254,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.676056,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.014085,
+     0.056338
+    ],
+    [
+     0.000192,
+     2.4e-05,
+     4.8e-05,
+     2.4e-05,
+     7.2e-05,
+     0.000144,
+     2.4e-05,
+     0.000216,
+     4.8e-05,
+     0.997019,
+     4.8e-05,
+     2.4e-05,
+     0.000337,
+     4.8e-05,
+     7.2e-05,
+     7.2e-05,
+     0.00012,
+     4.8e-05,
+     0.001418
+    ],
+    [
+     0.188034,
+     0.008547,
+     0.008547,
+     0.008547,
+     0.017094,
+     0.008547,
+     0.008547,
+     0.008547,
+     0.008547,
+     0.008547,
+     0.581197,
+     0.008547,
+     0.017094,
+     0.008547,
+     0.008547,
+     0.008547,
+     0.017094,
+     0.008547,
+     0.068376
+    ],
+    [
+     0.000675,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.000675,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.984475,
+     0.000675,
+     0.000337,
+     0.008775,
+     0.000337,
+     0.000337,
+     0.000337,
+     0.000337
+    ],
+    [
+     0.002793,
+     0.000621,
+     0.001241,
+     0.000621,
+     0.001552,
+     0.002793,
+     0.00031,
+     0.000931,
+     0.00031,
+     0.003104,
+     0.00031,
+     0.00031,
+     0.977343,
+     0.000621,
+     0.00031,
+     0.00031,
+     0.003104,
+     0.000621,
+     0.002793
+    ],
+    [
+     0.001704,
+     0.001704,
+     0.005111,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.001704,
+     0.901193,
+     0.001704,
+     0.003407,
+     0.001704,
+     0.001704,
+     0.064736
+    ],
+    [
+     0.001246,
+     3e-05,
+     3e-05,
+     3e-05,
+     3e-05,
+     0.000274,
+     3e-05,
+     0.000486,
+     3e-05,
+     3e-05,
+     3e-05,
+     3e-05,
+     3e-05,
+     3e-05,
+     0.997416,
+     3e-05,
+     3e-05,
+     3e-05,
+     0.000152
+    ],
+    [
+     0.069767,
+     0.011628,
+     0.034884,
+     0.011628,
+     0.023256,
+     0.011628,
+     0.011628,
+     0.011628,
+     0.023256,
+     0.011628,
+     0.011628,
+     0.023256,
+     0.011628,
+     0.011628,
+     0.023256,
+     0.232558,
+     0.034884,
+     0.011628,
+     0.418605
+    ],
+    [
+     0.003475,
+     0.000579,
+     0.000579,
+     0.000145,
+     0.00029,
+     0.000579,
+     0.000434,
+     0.001158,
+     0.000145,
+     0.000145,
+     0.001158,
+     0.000145,
+     0.001014,
+     0.000145,
+     0.000579,
+     0.001014,
+     0.983348,
+     0.000434,
+     0.004634
+    ],
+    [
+     0.007072,
+     0.001414,
+     0.001414,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.001414,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.000707,
+     0.001414,
+     0.975248,
+     0.003536
+    ],
+    [
+     0.013809,
+     0.001343,
+     0.002493,
+     0.000384,
+     0.005946,
+     0.00326,
+     0.000384,
+     0.008822,
+     0.000384,
+     0.014193,
+     0.001726,
+     0.004028,
+     0.003836,
+     0.000959,
+     0.005946,
+     0.001151,
+     0.004411,
+     0.001534,
+     0.925393
+    ]
+   ],
+   "start": [
+    0.027892,
+    0.003602,
+    0.008353,
+    0.000884,
+    0.003051,
+    0.047915,
+    0.000665,
+    0.00594,
+    0.000504,
+    0.395184,
+    0.000941,
+    0.027997,
+    0.030448,
+    0.005407,
+    0.312467,
+    0.000646,
+    0.065458,
+    0.013267,
+    0.049379
+   ],
+   "model_prior": [
+    0.055654,
+    0.020022,
+    0.030469,
+    0.009959,
+    0.018431,
+    0.07294,
+    0.008656,
+    0.025699,
+    0.007549,
+    0.209454,
+    0.010272,
+    0.055758,
+    0.058148,
+    0.024522,
+    0.186248,
+    0.008533,
+    0.085251,
+    0.03839,
+    0.074045
+   ],
+   "power": 1.0
+  }
+ },
+ "per_resident": {
+  "one model for both (used)": {
+   "user1": {
+    "minutes": 20556,
+    "accuracy": 0.899,
+    "macro_f1": 0.6544
+   },
+   "user2": {
+    "minutes": 20535,
+    "accuracy": 0.84,
+    "macro_f1": 0.5297
+   }
+  },
+  "one model per resident": {
+   "user1": {
+    "minutes": 20556,
+    "accuracy": 0.9067,
+    "macro_f1": 0.6327
+   },
+   "user2": {
+    "minutes": 20535,
+    "accuracy": 0.8311,
+    "macro_f1": 0.4528
+   }
+  }
+ },
+ "leakage": {
+  "random split of minutes (75/25, days 1-62)": {
+   "train_minutes": 123154,
+   "test": {
+    "minutes": 41134,
+    "accuracy": 0.9714,
+    "balanced_accuracy": 0.9085,
+    "macro_f1": 0.8928,
+    "f1_eat": 0.9428,
+    "f1_take_meds": 0.7778,
+    "accuracy_pm10min": 0.984
+   }
+  },
+  "split by day (train 1-47, test 48-62)": {
+   "train_minutes": 123197,
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8666,
+    "balanced_accuracy": 0.5515,
+    "macro_f1": 0.5737,
+    "f1_eat": 0.7726,
+    "f1_take_meds": 0.7143,
+    "accuracy_pm10min": 0.8866
+   }
+  },
+  "overestimate": {
+   "accuracy": 0.1048,
+   "macro_f1": 0.3191
+  }
+ },
+ "retraining": {
+  "blocks": [
+   [
+    48,
+    54
+   ],
+   [
+    55,
+    61
+   ],
+   [
+    62,
+    62
+   ]
+  ],
+  "static (trained on days 1-40)": {
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   },
+   "per_day": {
+    "48": {
+     "minutes": 2880,
+     "accuracy": 0.9306,
+     "macro_f1": 0.6726
+    },
+    "49": {
+     "minutes": 2880,
+     "accuracy": 0.9264,
+     "macro_f1": 0.8203
+    },
+    "50": {
+     "minutes": 2880,
+     "accuracy": 0.9753,
+     "macro_f1": 0.7064
+    },
+    "51": {
+     "minutes": 972,
+     "accuracy": 0.8138,
+     "macro_f1": 0.536
+    },
+    "52": {
+     "minutes": 2880,
+     "accuracy": 0.7635,
+     "macro_f1": 0.6373
+    },
+    "53": {
+     "minutes": 2880,
+     "accuracy": 0.8097,
+     "macro_f1": 0.4608
+    },
+    "54": {
+     "minutes": 2880,
+     "accuracy": 0.8729,
+     "macro_f1": 0.5523
+    },
+    "55": {
+     "minutes": 2880,
+     "accuracy": 0.9455,
+     "macro_f1": 0.7138
+    },
+    "56": {
+     "minutes": 2880,
+     "accuracy": 0.9215,
+     "macro_f1": 0.643
+    },
+    "57": {
+     "minutes": 2875,
+     "accuracy": 0.9336,
+     "macro_f1": 0.8008
+    },
+    "58": {
+     "minutes": 2880,
+     "accuracy": 0.6604,
+     "macro_f1": 0.4573
+    },
+    "59": {
+     "minutes": 2840,
+     "accuracy": 0.7806,
+     "macro_f1": 0.6371
+    },
+    "60": {
+     "minutes": 2880,
+     "accuracy": 0.9319,
+     "macro_f1": 0.7617
+    },
+    "61": {
+     "minutes": 2880,
+     "accuracy": 0.8236,
+     "macro_f1": 0.6662
+    },
+    "62": {
+     "minutes": 2724,
+     "accuracy": 0.9174,
+     "macro_f1": 0.7134
+    }
+   }
+  },
+  "retrained weekly on all earlier days": {
+   "test": {
+    "minutes": 41091,
+    "accuracy": 0.8668,
+    "balanced_accuracy": 0.5599,
+    "macro_f1": 0.5785,
+    "f1_eat": 0.784,
+    "f1_take_meds": 0.6667,
+    "accuracy_pm10min": 0.8859
+   },
+   "per_day": {
+    "48": {
+     "minutes": 2880,
+     "accuracy": 0.9347,
+     "macro_f1": 0.6882
+    },
+    "49": {
+     "minutes": 2880,
+     "accuracy": 0.8955,
+     "macro_f1": 0.7117
+    },
+    "50": {
+     "minutes": 2880,
+     "accuracy": 0.9771,
+     "macro_f1": 0.7237
+    },
+    "51": {
+     "minutes": 972,
+     "accuracy": 0.7922,
+     "macro_f1": 0.4837
+    },
+    "52": {
+     "minutes": 2880,
+     "accuracy": 0.7615,
+     "macro_f1": 0.6069
+    },
+    "53": {
+     "minutes": 2880,
+     "accuracy": 0.8042,
+     "macro_f1": 0.4677
+    },
+    "54": {
+     "minutes": 2880,
+     "accuracy": 0.8712,
+     "macro_f1": 0.5324
+    },
+    "55": {
+     "minutes": 2880,
+     "accuracy": 0.9483,
+     "macro_f1": 0.6802
+    },
+    "56": {
+     "minutes": 2880,
+     "accuracy": 0.9302,
+     "macro_f1": 0.6948
+    },
+    "57": {
+     "minutes": 2875,
+     "accuracy": 0.9301,
+     "macro_f1": 0.7229
+    },
+    "58": {
+     "minutes": 2880,
+     "accuracy": 0.6372,
+     "macro_f1": 0.4186
+    },
+    "59": {
+     "minutes": 2840,
+     "accuracy": 0.7824,
+     "macro_f1": 0.6581
+    },
+    "60": {
+     "minutes": 2880,
+     "accuracy": 0.9267,
+     "macro_f1": 0.776
+    },
+    "61": {
+     "minutes": 2880,
+     "accuracy": 0.8177,
+     "macro_f1": 0.629
+    },
+    "62": {
+     "minutes": 2724,
+     "accuracy": 0.9468,
+     "macro_f1": 0.7647
+    }
+   }
+  }
+ },
+ "validation": {
+  "unknown_gate": {
+   "tau": 0.444,
+   "test": {
+    "flagged_share": 0.0525,
+    "accuracy_all": 0.8695,
+    "accuracy_not_flagged": 0.8966,
+    "accuracy_flagged": 0.3812,
+    "errors_caught": 0.2491
+   },
+   "val": {
+    "flagged_share": 0.0367,
+    "accuracy_all": 0.9056,
+    "accuracy_not_flagged": 0.9255,
+    "accuracy_flagged": 0.3828,
+    "errors_caught": 0.2401
+   },
+   "calibration_val": {
+    "confidence": [
+     0.0,
+     0.05,
+     0.1,
+     0.15,
+     0.2,
+     0.25,
+     0.3,
+     0.35000000000000003,
+     0.4,
+     0.45,
+     0.5,
+     0.55,
+     0.6,
+     0.65,
+     0.7000000000000001,
+     0.75,
+     0.8,
+     0.85,
+     0.9,
+     0.9500000000000001,
+     1.0
+    ],
+    "p_correct": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.16,
+     0.291,
+     0.333,
+     0.377,
+     0.465,
+     0.5,
+     0.538,
+     0.538,
+     0.639,
+     0.659,
+     0.659,
+     0.748,
+     0.808,
+     0.828,
+     0.851,
+     0.953,
+     1.0
+    ]
+   }
+  },
+  "unseen_activity": {
+   "WORK": {
+    "test_minutes": 625,
+    "tau": 0.515,
+    "flagged_unknown_share": 0.4432,
+    "flagged_share_other_minutes": 0.0752,
+    "called_instead": {
+     "OTHER": 0.91,
+     "WATCH TV": 0.048,
+     "EAT": 0.019
+    }
+   },
+   "COOK": {
+    "test_minutes": 255,
+    "tau": 0.538,
+    "flagged_unknown_share": 0.5176,
+    "flagged_share_other_minutes": 0.084,
+    "called_instead": {
+     "MAKE SIMPLE FOOD": 0.525,
+     "OTHER": 0.176,
+     "EAT": 0.114
+    }
+   }
+  },
+  "out_of_range": {
+   "features_checked": 10,
+   "flagged_share_val": 0.0054,
+   "flagged_share_test": 0.0153,
+   "accuracy_test_flagged": 0.7452,
+   "accuracy_test_not_flagged": 0.8714,
+   "most_flagged": {
+    "d15_humi_th1": 0.005,
+    "powe_p1": 0.0036,
+    "d15_temp_th2": 0.0035,
+    "d15_humi_th2": 0.0022,
+    "powe_p2": 0.0006
+   }
+  },
+  "cross_model": {
+   "forest": {
+    "agreement": 0.9486,
+    "accuracy_when_agree": 0.8951,
+    "accuracy_when_disagree": 0.396,
+    "errors_in_disagreement": 0.2377
+   },
+   "logreg": {
+    "agreement": 0.8361,
+    "accuracy_when_agree": 0.9131,
+    "accuracy_when_disagree": 0.6468,
+    "errors_in_disagreement": 0.4436
+   },
+   "gru": {
+    "agreement": 0.8534,
+    "accuracy_when_agree": 0.9116,
+    "accuracy_when_disagree": 0.6246,
+    "errors_in_disagreement": 0.4218
+   }
+  },
+  "abstraction": {
+   "19 activities": {
+    "accuracy": 0.8695,
+    "macro_f1": 0.5787
+   },
+   "9 coarse groups": {
+    "classes": 9,
+    "accuracy": 0.8871,
+    "macro_f1": 0.7772
+   }
+  },
+  "importance": {
+   "top": {
+    "hour_sin": 0.0753,
+    "powe_p1": 0.0662,
+    "since_fix": 0.066,
+    "me_away": 0.0536,
+    "illu_l2": 0.0426,
+    "ago_c6": 0.0297,
+    "hour_cos": 0.0291,
+    "n15_v5": 0.0274,
+    "me_bedroom": 0.0273,
+    "illu_l1": 0.0226,
+    "bpm": 0.0208,
+    "is_user1": 0.0191,
+    "ago_c4": 0.0184,
+    "ago_c7": 0.0174,
+    "in_room": 0.0172
+   },
+   "by_group": {
+    "time": 0.1281,
+    "ble_now": 0.1437,
+    "ble_window": 0.0832,
+    "ambient_now": 0.1633,
+    "ambient_window": 0.4463,
+    "own_room_window": 0.0039,
+    "wearable_now": 0.0208,
+    "wearable_window": 0.0106
+   }
+  },
+  "range_check": {
+   "powe_p1": [
+    0.0,
+    97.08
+   ],
+   "powe_p2": [
+    0.0,
+    1951.95
+   ],
+   "d15_temp_th1": [
+    -0.7600000000000016,
+    1.5399999999999991
+   ],
+   "d15_temp_th2": [
+    -0.8810899999999992,
+    1.9210899999999689
+   ],
+   "d15_humi_th1": [
+    -13.2551,
+    33.66
+   ],
+   "d15_humi_th2": [
+    -10.729999999999997,
+    11.48032999999879
+   ],
+   "illu_l1": [
+    0.0,
+    50.0
+   ],
+   "illu_l2": [
+    0.0,
+    248.0
+   ],
+   "bpm": [
+    40.0,
+    118.0
+   ],
+   "steps10": [
+    0.0,
+    977.0
+   ]
+  },
+  "silence": {
+   "longest_silence_in_training_h": {
+    "c1": 20.3,
+    "c2": 24.4,
+    "c3": 25.9,
+    "c4": 42.4,
+    "c5": 15.1,
+    "c6": 20.9,
+    "c7": 33.7,
+    "c8": 18.5,
+    "l1": 50.6,
+    "l2": 12.7,
+    "m1": 7.9,
+    "m2": 5.1,
+    "m3": 3.7,
+    "m4": 6.4,
+    "m5": 5.5,
+    "m6": 8.3,
+    "m7": 5.3,
+    "m8": 9.2,
+    "p1": 3.3,
+    "p2": 0.5,
+    "th1": 1.0,
+    "th2": 1.0,
+    "v1": 9.0,
+    "v10": 34.9,
+    "v11": 85.1,
+    "v2": 69.3,
+    "v3": 14.4,
+    "v4": 24.1,
+    "v5": 37.3,
+    "v6": 88.2,
+    "v7": 16.7,
+    "v8": 17.9,
+    "v9": 41.7
+   },
+   "val": {
+    "minutes_flagged": 0.1845,
+    "sensors": {
+     "v1": [
+      43,
+      44
+     ]
+    }
+   },
+   "test": {
+    "minutes_flagged": 0.3292,
+    "sensors": {
+     "v1": [
+      58,
+      59,
+      60,
+      61,
+      62
+     ]
+    }
+   }
+  },
+  "per_class_test": {
+   "BATHROOM ACTIVITY": {
+    "precision": 0.805,
+    "recall": 0.81,
+    "f1": 0.808,
+    "minutes": 1160
+   },
+   "CHORES": {
+    "precision": 0.806,
+    "recall": 0.431,
+    "f1": 0.561,
+    "minutes": 260
+   },
+   "COOK": {
+    "precision": 0.505,
+    "recall": 0.569,
+    "f1": 0.535,
+    "minutes": 255
+   },
+   "DISHWASHING": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "minutes": 107
+   },
+   "DRESS": {
+    "precision": 0.361,
+    "recall": 0.388,
+    "f1": 0.374,
+    "minutes": 67
+   },
+   "EAT": {
+    "precision": 0.775,
+    "recall": 0.777,
+    "f1": 0.776,
+    "minutes": 1924
+   },
+   "LAUNDRY": {
+    "precision": 1.0,
+    "recall": 0.143,
+    "f1": 0.25,
+    "minutes": 42
+   },
+   "MAKE SIMPLE FOOD": {
+    "precision": 0.639,
+    "recall": 0.417,
+    "f1": 0.505,
+    "minutes": 259
+   },
+   "MEDITATE": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "minutes": 4
+   },
+   "OUT HOME": {
+    "precision": 0.93,
+    "recall": 0.94,
+    "f1": 0.935,
+    "minutes": 16457
+   },
+   "PET": {
+    "precision": 0.485,
+    "recall": 0.533,
+    "f1": 0.508,
+    "minutes": 30
+   },
+   "READ": {
+    "precision": 0.813,
+    "recall": 0.397,
+    "f1": 0.534,
+    "minutes": 841
+   },
+   "RELAX": {
+    "precision": 0.507,
+    "recall": 0.504,
+    "f1": 0.506,
+    "minutes": 825
+   },
+   "SHOWER": {
+    "precision": 0.843,
+    "recall": 0.767,
+    "f1": 0.803,
+    "minutes": 210
+   },
+   "SLEEP": {
+    "precision": 0.937,
+    "recall": 0.935,
+    "f1": 0.936,
+    "minutes": 12862
+   },
+   "TAKE MEDS": {
+    "precision": 0.647,
+    "recall": 0.786,
+    "f1": 0.71,
+    "minutes": 14
+   },
+   "WATCH TV": {
+    "precision": 0.773,
+    "recall": 0.901,
+    "f1": 0.832,
+    "minutes": 3079
+   },
+   "WORK": {
+    "precision": 0.837,
+    "recall": 0.979,
+    "f1": 0.903,
+    "minutes": 625
+   },
+   "OTHER": {
+    "precision": 0.522,
+    "recall": 0.519,
+    "f1": 0.52,
+    "minutes": 2070
+   }
+  },
+  "confusion_test": {
+   "labels": [
+    "BATHROOM ACTIVITY",
+    "CHORES",
+    "COOK",
+    "DISHWASHING",
+    "DRESS",
+    "EAT",
+    "LAUNDRY",
+    "MAKE SIMPLE FOOD",
+    "MEDITATE",
+    "OUT HOME",
+    "PET",
+    "READ",
+    "RELAX",
+    "SHOWER",
+    "SLEEP",
+    "TAKE MEDS",
+    "WATCH TV",
+    "WORK",
+    "OTHER"
+   ],
+   "matrix": [
+    [
+     0.81,
+     0.0,
+     0.001,
+     0.0,
+     0.005,
+     0.009,
+     0.0,
+     0.004,
+     0.0,
+     0.066,
+     0.002,
+     0.008,
+     0.003,
+     0.02,
+     0.024,
+     0.003,
+     0.003,
+     0.001,
+     0.041
+    ],
+    [
+     0.062,
+     0.431,
+     0.015,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.004,
+     0.0,
+     0.077,
+     0.0,
+     0.0,
+     0.008,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.05,
+     0.354
+    ],
+    [
+     0.004,
+     0.0,
+     0.569,
+     0.0,
+     0.004,
+     0.11,
+     0.0,
+     0.122,
+     0.0,
+     0.071,
+     0.0,
+     0.0,
+     0.004,
+     0.0,
+     0.0,
+     0.0,
+     0.071,
+     0.0,
+     0.047
+    ],
+    [
+     0.019,
+     0.0,
+     0.215,
+     0.0,
+     0.0,
+     0.561,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.037,
+     0.0,
+     0.168
+    ],
+    [
+     0.045,
+     0.015,
+     0.0,
+     0.0,
+     0.388,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.179,
+     0.015,
+     0.0,
+     0.0,
+     0.0,
+     0.015,
+     0.0,
+     0.0,
+     0.0,
+     0.343
+    ],
+    [
+     0.003,
+     0.0,
+     0.015,
+     0.0,
+     0.001,
+     0.777,
+     0.0,
+     0.002,
+     0.001,
+     0.058,
+     0.002,
+     0.0,
+     0.003,
+     0.0,
+     0.015,
+     0.0,
+     0.084,
+     0.0,
+     0.041
+    ],
+    [
+     0.024,
+     0.048,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.143,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.214,
+     0.571
+    ],
+    [
+     0.0,
+     0.0,
+     0.17,
+     0.0,
+     0.0,
+     0.135,
+     0.0,
+     0.417,
+     0.0,
+     0.042,
+     0.0,
+     0.0,
+     0.073,
+     0.0,
+     0.008,
+     0.0,
+     0.027,
+     0.031,
+     0.097
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.001,
+     0.0,
+     0.001,
+     0.0,
+     0.0,
+     0.003,
+     0.0,
+     0.0,
+     0.0,
+     0.94,
+     0.0,
+     0.001,
+     0.002,
+     0.0,
+     0.034,
+     0.0,
+     0.004,
+     0.0,
+     0.013
+    ],
+    [
+     0.233,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.033,
+     0.0,
+     0.0,
+     0.0,
+     0.067,
+     0.533,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.067,
+     0.0,
+     0.067
+    ],
+    [
+     0.027,
+     0.0,
+     0.0,
+     0.0,
+     0.001,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.073,
+     0.0,
+     0.397,
+     0.0,
+     0.0,
+     0.04,
+     0.001,
+     0.207,
+     0.0,
+     0.253
+    ],
+    [
+     0.027,
+     0.0,
+     0.004,
+     0.0,
+     0.0,
+     0.013,
+     0.0,
+     0.01,
+     0.0,
+     0.091,
+     0.0,
+     0.0,
+     0.504,
+     0.0,
+     0.013,
+     0.0,
+     0.155,
+     0.021,
+     0.162
+    ],
+    [
+     0.1,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.014,
+     0.0,
+     0.0,
+     0.0,
+     0.095,
+     0.0,
+     0.0,
+     0.0,
+     0.767,
+     0.019,
+     0.0,
+     0.0,
+     0.0,
+     0.005
+    ],
+    [
+     0.001,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.001,
+     0.0,
+     0.0,
+     0.0,
+     0.048,
+     0.0,
+     0.002,
+     0.0,
+     0.0,
+     0.935,
+     0.0,
+     0.008,
+     0.0,
+     0.005
+    ],
+    [
+     0.143,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.786,
+     0.0,
+     0.0,
+     0.071
+    ],
+    [
+     0.011,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.025,
+     0.0,
+     0.0,
+     0.0,
+     0.012,
+     0.0,
+     0.0,
+     0.036,
+     0.0,
+     0.007,
+     0.0,
+     0.901,
+     0.0,
+     0.006
+    ],
+    [
+     0.006,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.002,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.002,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.979,
+     0.011
+    ],
+    [
+     0.024,
+     0.01,
+     0.011,
+     0.0,
+     0.014,
+     0.073,
+     0.0,
+     0.004,
+     0.0,
+     0.052,
+     0.004,
+     0.013,
+     0.113,
+     0.003,
+     0.053,
+     0.0,
+     0.071,
+     0.034,
+     0.519
+    ]
+   ]
+  }
+ },
+ "degraded": {
+  "none (all sensors work)": {
+   "lightgbm": {
+    "minutes": 41091,
+    "accuracy": 0.8695,
+    "balanced_accuracy": 0.5682,
+    "macro_f1": 0.5787,
+    "f1_eat": 0.776,
+    "f1_take_meds": 0.7097,
+    "accuracy_pm10min": 0.889
+   },
+   "forest": {
+    "minutes": 41091,
+    "accuracy": 0.8648,
+    "balanced_accuracy": 0.5249,
+    "macro_f1": 0.5494,
+    "f1_eat": 0.7828,
+    "f1_take_meds": 0.6207,
+    "accuracy_pm10min": 0.8851
+   },
+   "logreg": {
+    "minutes": 41091,
+    "accuracy": 0.7848,
+    "balanced_accuracy": 0.51,
+    "macro_f1": 0.4815,
+    "f1_eat": 0.6474,
+    "f1_take_meds": 0.4286,
+    "accuracy_pm10min": 0.8103
+   },
+   "minutes_with_warning": 0.4521,
+   "warnings": {
+    "sensor v1 silent": 0.3292,
+    "wristband silent": 0.1757
+   }
+  },
+  "wristbands off": {
+   "lightgbm": {
+    "minutes": 41091,
+    "accuracy": 0.8618,
+    "balanced_accuracy": 0.559,
+    "macro_f1": 0.5598,
+    "f1_eat": 0.765,
+    "f1_take_meds": 0.6875,
+    "accuracy_pm10min": 0.8821
+   },
+   "forest": {
+    "minutes": 41091,
+    "accuracy": 0.8602,
+    "balanced_accuracy": 0.501,
+    "macro_f1": 0.5298,
+    "f1_eat": 0.7695,
+    "f1_take_meds": 0.6667,
+    "accuracy_pm10min": 0.8816
+   },
+   "logreg": {
+    "minutes": 41091,
+    "accuracy": 0.7972,
+    "balanced_accuracy": 0.4762,
+    "macro_f1": 0.4572,
+    "f1_eat": 0.6169,
+    "f1_take_meds": 0.3571,
+    "accuracy_pm10min": 0.8221
+   },
+   "minutes_with_warning": 0.8299,
+   "warnings": {
+    "wristband silent": 0.7743,
+    "sensor v1 silent": 0.3292
+   },
+   "target_warning": "wristband silent",
+   "target_share": 0.7743,
+   "detected_after_h": 0.5
+  },
+  "BLE off": {
+   "lightgbm": {
+    "minutes": 41091,
+    "accuracy": 0.6248,
+    "balanced_accuracy": 0.1875,
+    "macro_f1": 0.2325,
+    "f1_eat": 0.486,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.6473
+   },
+   "forest": {
+    "minutes": 41091,
+    "accuracy": 0.4325,
+    "balanced_accuracy": 0.0581,
+    "macro_f1": 0.0407,
+    "f1_eat": 0.0021,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.4548
+   },
+   "logreg": {
+    "minutes": 41091,
+    "accuracy": 0.5307,
+    "balanced_accuracy": 0.3265,
+    "macro_f1": 0.2951,
+    "f1_eat": 0.4807,
+    "f1_take_meds": 0.2857,
+    "accuracy_pm10min": 0.5616
+   },
+   "minutes_with_warning": 0.8028,
+   "warnings": {
+    "no BLE fix": 0.725,
+    "sensor v1 silent": 0.3292
+   },
+   "target_warning": "no BLE fix",
+   "target_share": 0.725,
+   "detected_after_h": 0.2
+  },
+  "medicine drawer (c2) off": {
+   "lightgbm": {
+    "minutes": 41091,
+    "accuracy": 0.8689,
+    "balanced_accuracy": 0.5256,
+    "macro_f1": 0.54,
+    "f1_eat": 0.7759,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.8886
+   },
+   "forest": {
+    "minutes": 41091,
+    "accuracy": 0.8644,
+    "balanced_accuracy": 0.4909,
+    "macro_f1": 0.5163,
+    "f1_eat": 0.7829,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.8852
+   },
+   "logreg": {
+    "minutes": 41091,
+    "accuracy": 0.7781,
+    "balanced_accuracy": 0.4848,
+    "macro_f1": 0.454,
+    "f1_eat": 0.6457,
+    "f1_take_meds": 0.0,
+    "accuracy_pm10min": 0.8042
+   },
+   "minutes_with_warning": 0.8993,
+   "warnings": {
+    "sensor c2 silent": 0.8993,
+    "sensor v1 silent": 0.3292,
+    "wristband silent": 0.1757
+   },
+   "target_warning": "sensor c2 silent",
+   "target_share": 0.8993,
+   "detected_after_h": 36.2
+  },
+  "kitchen motion (m6) off": {
+   "lightgbm": {
+    "minutes": 41091,
+    "accuracy": 0.864,
+    "balanced_accuracy": 0.5103,
+    "macro_f1": 0.5189,
+    "f1_eat": 0.7596,
+    "f1_take_meds": 0.6667,
+    "accuracy_pm10min": 0.8855
+   },
+   "forest": {
+    "minutes": 41091,
+    "accuracy": 0.8551,
+    "balanced_accuracy": 0.4587,
+    "macro_f1": 0.4787,
+    "f1_eat": 0.7492,
+    "f1_take_meds": 0.6207,
+    "accuracy_pm10min": 0.8778
+   },
+   "logreg": {
+    "minutes": 41091,
+    "accuracy": 0.6855,
+    "balanced_accuracy": 0.4314,
+    "macro_f1": 0.4004,
+    "f1_eat": 0.5078,
+    "f1_take_meds": 0.3636,
+    "accuracy_pm10min": 0.715
+   },
+   "minutes_with_warning": 0.966,
+   "warnings": {
+    "sensor m6 silent": 0.966,
+    "sensor v1 silent": 0.3292,
+    "wristband silent": 0.1757
+   },
+   "target_warning": "sensor m6 silent",
+   "target_share": 0.966,
+   "detected_after_h": 12.2
+  }
+ },
+ "masked_room": {
+  "features": 136,
+  "test_accuracy": 0.8129,
+  "per_day_accuracy": {
+   "48": 0.8708,
+   "49": 0.6601,
+   "50": 0.7198,
+   "51": 0.9944,
+   "52": 0.6684,
+   "53": 0.7479,
+   "54": 0.9247,
+   "55": 0.9056,
+   "56": 0.8743,
+   "57": 0.7997,
+   "58": 0.6972,
+   "59": 0.8809,
+   "60": 0.8299,
+   "61": 0.8021,
+   "62": 0.8172
+  },
+  "per_room_accuracy": {
+   "bathroom": 0.568,
+   "kitchen": 0.575,
+   "bedroom": 0.804,
+   "study": 0.293,
+   "hallway": 0.248,
+   "living_room": 0.388,
+   "away": 0.976
+  },
+  "majority_room_baseline": 0.4268
+ },
+ "drift": {
+  "accuracy_per_day": {
+   "41": {
+    "minutes": 2880,
+    "accuracy": 0.9427,
+    "macro_f1": 0.7076
+   },
+   "42": {
+    "minutes": 2880,
+    "accuracy": 0.8431,
+    "macro_f1": 0.6604
+   },
+   "43": {
+    "minutes": 1894,
+    "accuracy": 0.9556,
+    "macro_f1": 0.5736
+   },
+   "44": {
+    "minutes": 1695,
+    "accuracy": 0.9109,
+    "macro_f1": 0.5624
+   },
+   "45": {
+    "minutes": 2880,
+    "accuracy": 0.9101,
+    "macro_f1": 0.7981
+   },
+   "46": {
+    "minutes": 2880,
+    "accuracy": 0.8622,
+    "macro_f1": 0.5909
+   },
+   "47": {
+    "minutes": 2880,
+    "accuracy": 0.9337,
+    "macro_f1": 0.7694
+   },
+   "48": {
+    "minutes": 2880,
+    "accuracy": 0.9306,
+    "macro_f1": 0.6726
+   },
+   "49": {
+    "minutes": 2880,
+    "accuracy": 0.9264,
+    "macro_f1": 0.8203
+   },
+   "50": {
+    "minutes": 2880,
+    "accuracy": 0.9753,
+    "macro_f1": 0.7064
+   },
+   "51": {
+    "minutes": 972,
+    "accuracy": 0.8138,
+    "macro_f1": 0.536
+   },
+   "52": {
+    "minutes": 2880,
+    "accuracy": 0.7635,
+    "macro_f1": 0.6373
+   },
+   "53": {
+    "minutes": 2880,
+    "accuracy": 0.8097,
+    "macro_f1": 0.4608
+   },
+   "54": {
+    "minutes": 2880,
+    "accuracy": 0.8729,
+    "macro_f1": 0.5523
+   },
+   "55": {
+    "minutes": 2880,
+    "accuracy": 0.9455,
+    "macro_f1": 0.7138
+   },
+   "56": {
+    "minutes": 2880,
+    "accuracy": 0.9215,
+    "macro_f1": 0.643
+   },
+   "57": {
+    "minutes": 2875,
+    "accuracy": 0.9336,
+    "macro_f1": 0.8008
+   },
+   "58": {
+    "minutes": 2880,
+    "accuracy": 0.6604,
+    "macro_f1": 0.4573
+   },
+   "59": {
+    "minutes": 2840,
+    "accuracy": 0.7806,
+    "macro_f1": 0.6371
+   },
+   "60": {
+    "minutes": 2880,
+    "accuracy": 0.9319,
+    "macro_f1": 0.7617
+   },
+   "61": {
+    "minutes": 2880,
+    "accuracy": 0.8236,
+    "macro_f1": 0.6662
+   },
+   "62": {
+    "minutes": 2724,
+    "accuracy": 0.9174,
+    "macro_f1": 0.7134
+   }
+  },
+  "mean_psi_per_day": {
+   "41": 0.0895,
+   "42": 0.0641,
+   "43": 0.2546,
+   "44": 0.1782,
+   "45": 0.0519,
+   "46": 0.1072,
+   "47": 0.0705,
+   "48": 0.0647,
+   "49": 0.1317,
+   "50": 0.0982,
+   "51": 0.419,
+   "52": 0.1374,
+   "53": 0.1195,
+   "54": 0.1005,
+   "55": 0.1077,
+   "56": 0.1294,
+   "57": 0.1412,
+   "58": 0.1948,
+   "59": 0.167,
+   "60": 0.1866,
+   "61": 0.1768,
+   "62": 0.1966
+  },
+  "share_features_psi_over_0.25_per_day": {
+   "41": 0.0867,
+   "42": 0.0667,
+   "43": 0.2267,
+   "44": 0.16,
+   "45": 0.04,
+   "46": 0.0933,
+   "47": 0.08,
+   "48": 0.0533,
+   "49": 0.1133,
+   "50": 0.0533,
+   "51": 0.3067,
+   "52": 0.1,
+   "53": 0.0933,
+   "54": 0.08,
+   "55": 0.0467,
+   "56": 0.0867,
+   "57": 0.12,
+   "58": 0.1067,
+   "59": 0.14,
+   "60": 0.1,
+   "61": 0.08,
+   "62": 0.0867
+  },
+  "label_js_per_day": {
+   "41": 0.0209,
+   "42": 0.038,
+   "43": 0.1024,
+   "44": 0.0526,
+   "45": 0.0406,
+   "46": 0.0282,
+   "47": 0.0152,
+   "48": 0.0148,
+   "49": 0.0456,
+   "50": 0.0648,
+   "51": 0.1088,
+   "52": 0.042,
+   "53": 0.0256,
+   "54": 0.019,
+   "55": 0.0365,
+   "56": 0.0234,
+   "57": 0.0525,
+   "58": 0.0315,
+   "59": 0.0281,
+   "60": 0.0241,
+   "61": 0.0289,
+   "62": 0.0315
+  },
+  "top_drifting_features_test": {
+   "temp_th1": 8.204,
+   "temp_th2": 8.158,
+   "humi_th2": 5.704,
+   "humi_th1": 3.47,
+   "ago_v1": 3.1,
+   "illu_l2": 2.591,
+   "ago_v8": 2.207,
+   "powe_p1": 1.107
+  },
+  "top_drifting_not_used_by_model": [
+   "temp_th1",
+   "temp_th2",
+   "humi_th2",
+   "humi_th1"
+  ],
+  "spearman_accuracy_vs_mean_psi": {
+   "rho": -0.219,
+   "p": 0.329
+  },
+  "spearman_accuracy_vs_label_js": {
+   "rho": 0.026,
+   "p": 0.909
+  }
+ }
+}

@@ -1,0 +1,12 @@
+# data and environments stay out of git
+data/
+.venv*/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+.env
+
+# outputs of the quick check run (python -m ml.compare --quick)
+ml/reports/*quick*
+ml/figures/*quick*

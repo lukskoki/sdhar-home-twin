@@ -1,0 +1,172 @@
+# Static asset description (lecture 3): where each ambient sensor is and what it is on.
+# The dataset gives no sensor -> room map. The rooms were inferred from the residents' BLE
+# room at the moments a sensor fires (only unambiguous moments vote, normalised by time spent
+# per room) plus which activity is going on when it fires; see `evidence`.
+# Ids are the dataset's: c = contact, m = movement, v = vibration, p = power plug,
+# th = temperature/humidity, l = illuminance.
+
+c1:
+  type: contact
+  room: kitchen
+  object: "kitchen cabinet (dishes)"
+  evidence: "DISHWASHING lift 7, EAT 2.8"
+c2:
+  type: contact
+  room: bathroom
+  object: "medicine drawer"
+  evidence: "TAKE MEDS lift 80; opened within 2 min of 68 of the 73 medication episodes"
+c3:
+  type: contact
+  room: bedroom
+  object: "wardrobe door"
+  evidence: "DRESS lift 6"
+c4:
+  type: contact
+  room: bedroom
+  object: "wardrobe door"
+  evidence: "DRESS lift 8.5"
+c5:
+  type: contact
+  room: kitchen
+  object: "microwave door"
+  evidence: "MAKE SIMPLE FOOD lift 2.9, EAT 2.8; opened less often than the fridge"
+c6:
+  type: contact
+  room: kitchen
+  object: "refrigerator door"
+  evidence: "most opened contact (1,038 openings), MAKE SIMPLE FOOD lift 5.6, COOK 2.2"
+c7:
+  type: contact
+  room: kitchen
+  object: "cleaning cabinet"
+  evidence: "CHORES lift 20"
+c8:
+  type: contact
+  room: hallway
+  object: "street door"
+  evidence: "76% of openings within 3 min of someone leaving or coming home"
+l1:
+  type: illuminance
+  room: bathroom
+  object: "light level"
+  evidence: "SHOWER lift 2.6; paper: bathroom"
+l2:
+  type: illuminance
+  room: bedroom
+  object: "light level"
+  evidence: "READ lift 2.3, DRESS 2.2; paper: bedroom"
+m1:
+  type: movement
+  room: bathroom
+  object: "motion (bathroom)"
+  evidence: "SHOWER lift 5.9, BATHROOM ACTIVITY 4.1"
+m2:
+  type: movement
+  room: study
+  object: "motion (study)"
+  evidence: "WORK lift 3.4, CHORES 4.3"
+m3:
+  type: movement
+  room: bedroom
+  object: "motion (bedroom)"
+  evidence: "SLEEP lift 2.8, READ 3.0"
+m4:
+  type: movement
+  room: living_room
+  object: "motion (living room, dining zone)"
+  evidence: "EAT lift 2.3"
+m5:
+  type: movement
+  room: living_room
+  object: "motion (living room, sofa zone)"
+  evidence: "WATCH TV lift 2.3, RELAX 2.0"
+m6:
+  type: movement
+  room: kitchen
+  object: "motion (kitchen)"
+  evidence: "COOK lift 2.7, DISHWASHING 3.1"
+m7:
+  type: movement
+  room: hallway
+  object: "motion (hall, zone 1)"
+  evidence: "no activity stands out; BLE vote weak (bathroom, lift 1.1); paper places a second zone sensor in the hall"
+m8:
+  type: movement
+  room: hallway
+  object: "motion (hall, zone 2)"
+  evidence: "BLE vote hallway (lift 2.4)"
+p1:
+  type: power
+  room: living_room
+  object: "television"
+  evidence: "WATCH TV lift 4.5; paper: plug on the TV"
+p2:
+  type: power
+  room: kitchen
+  object: "washing machine"
+  evidence: "LAUNDRY lift 33; paper: plug on the washing machine. Room is an assumption: the BLE vote (study) only reflects where people are while it runs"
+th1:
+  type: temphum
+  room: bathroom
+  object: "temp/humidity near shower"
+  evidence: "humidity 76% during/after SHOWER vs 57% otherwise; paper: near the shower"
+th2:
+  type: temphum
+  room: kitchen
+  object: "temp/humidity at hob"
+  evidence: "+0.9 °C while cooking; paper: on the ceramic hob"
+v1:
+  type: vibration
+  room: bedroom
+  object: "bed (uncertain)"
+  evidence: "SLEEP lift 2.5 but also MAKE SIMPLE FOOD 3.0"
+v2:
+  type: vibration
+  room: kitchen
+  object: "kitchen cabinet"
+  evidence: "MAKE SIMPLE FOOD lift 5.2, COOK 3.2"
+v3:
+  type: vibration
+  room: living_room
+  object: "dining chair"
+  evidence: "EAT lift 2.2; dining zone is in the living room (m4)"
+v4:
+  type: vibration
+  room: living_room
+  object: "dining chair"
+  evidence: "EAT lift 2.1"
+v5:
+  type: vibration
+  room: study
+  object: "desk chair"
+  evidence: "WORK lift 14"
+v6:
+  type: vibration
+  room: living_room
+  object: "dining chair"
+  evidence: "EAT lift 3.2"
+v7:
+  type: vibration
+  room: living_room
+  object: "dining chair"
+  evidence: "EAT lift 2.9"
+v8:
+  type: vibration
+  room: living_room
+  object: "sofa"
+  evidence: "WATCH TV lift 3.1, RELAX 3.0"
+v9:
+  type: vibration
+  room: bedroom
+  object: "wardrobe"
+  evidence: "DRESS lift 6"
+v10:
+  type: vibration
+  room: bedroom
+  object: "bed"
+  evidence: "READ lift 3.7, SLEEP 1.7"
+v11:
+  type: vibration
+  room: bedroom
+  object: "pet corner (uncertain)"
+  evidence: "PET lift 19"

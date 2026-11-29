@@ -1,0 +1,104 @@
+# SDHAR-HOME digital twin
+
+A digital twin of the SDHAR-HOME smart home: two residents, 33 ambient sensors, and a BLE room tag
+and a wristband for each resident. Recorded days of the
+[SDHAR-HOME dataset](https://github.com/raugom13/SDHAR-HOME-A-Sensor-Dataset-for-Human-Activity-Recognition-at-Home)
+are replayed onto an MQTT broker as if they were happening now. An activity model estimates every
+minute what each resident is doing, and the backend and frontend show it.
+
+```text
+replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► broker ──MQTT──► backend ──► frontend
+          events, clock,                 one estimate per
+          true activity                  resident and minute
+```
+
+| Service | What it does | Code | Docs | Status |
+| --- | --- | --- | --- | --- |
+| `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
+| `replay` | plays the recorded days onto MQTT in simulated time | [`ml/service/replay.py`](ml/service/replay.py) | [docs/replay.md](docs/replay.md) | ready |
+| `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
+| backend, frontend | the twin's state and views | | | to be added |
+
+## Quick start
+
+You need Docker (Docker Desktop on macOS and Windows). From the repository root:
+
+```bash
+docker compose up -d --build
+```
+
+The first start builds the image (about half a minute). The replay then downloads the replay days of
+the dataset into the volume `replay-data` and prepares them (about 245 MB, 20 s). Later starts take
+seconds.
+
+| To | Do |
+| --- | --- |
+| see what each resident is doing now | open http://localhost:8010/activity |
+| try the model's HTTP API | open http://localhost:8010/docs |
+| watch the estimates arrive | `docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'` |
+| watch everything on the broker | `docker compose exec broker mosquitto_sub -v -t 'home/#'` |
+| jump to day 53 | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"seek","day":53}'` |
+| play faster | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"speed","value":600}'` |
+| check that the replay and the model work | `docker compose run --rm smoke` (about 30 s, ends with `2880 of 2880`) |
+| stop | `docker compose down` (the data stays in the volume) |
+
+## Replay
+
+`replay` plays days 48-62 of the dataset (9-23 June 2022) onto MQTT in simulated time, 60 times
+faster than real time by default (an hour a minute). Every sensor, BLE and wristband event goes out
+at its moment, the simulated clock twice a second, and the dataset's labels as the true activity,
+for validation views only. After day 62 it starts again from day 48. It takes `seek`, `speed`,
+`pause` and `resume` on `home/replay/control`.
+
+These are the days the model never saw in training, so the twin is shown on new data. How to use
+it: [docs/replay.md](docs/replay.md).
+
+## Activity model
+
+`ml` listens to the replay and publishes, for every simulated minute, an estimate for each resident
+on `home/residents/{user}/activity`: one of 19 activities (or `UNKNOWN` when the model is not sure),
+a confidence, a coarser group, the three most likely activities, a status, and warnings when the
+data cannot be trusted, such as a silent sensor or a missing BLE fix. It also answers over HTTP.
+
+The model is LightGBM, trained on days 1-40 and tuned on days 41-47. On the replay days it is right
+in 87% of the labelled minutes (macro-F1 0.58), against 72.5% for the dataset authors' own model.
+How to use it: [docs/ml.md](docs/ml.md). How it was built and compared with other models:
+[ml/README.md](ml/README.md).
+
+## MQTT topics
+
+Every topic starts with `home` (`MQTT_PREFIX`), every payload is a JSON object, and every time is
+UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
+
+| Topic | From | Retained | What |
+| --- | --- | --- | --- |
+| `home/replay/clock` | replay | yes | the simulated time, speed, day, paused or not |
+| `home/replay/control` | anyone | no | seek, speed, pause, resume |
+| `home/sensors/{sensor_type}/{sensor_id}` | replay | no | one ambient sensor event |
+| `home/residents/{user}/location` | replay | no | a resident's BLE room |
+| `home/residents/{user}/bpm`, `home/residents/{user}/steps` | replay | no | wristband readings |
+| `home/residents/{user}/true_activity` | replay | yes | the dataset's label, for validation only |
+| `home/residents/{user}/activity` | ml | yes | the model's estimate |
+
+Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
+are in [ml/INTERFACE.md](ml/INTERFACE.md).
+
+## Adding a service
+
+Add it to `docker-compose.yml`, connect it to `broker:1883` and use the topics above. To replace
+the stand-in broker, name the new broker service `broker` (or change `MQTT_HOST` of `replay` and
+`ml`). If it needs a username and password, set `MQTT_USERNAME` and `MQTT_PASSWORD` for both.
+
+## Repository layout
+
+```text
+docker-compose.yml     every service of the system
+docs/                  how to use the replay and the activity model
+ml/                    the activity model and the replay: one Python package, one Docker image
+  service/             the services: replay.py, the model service, the MQTT topics (bus.py), the smoke check
+  model/               the trained model the service runs (4 MB)
+  reports/, figures/   how the model was chosen: comparison tables and charts
+  tests/               unit and end-to-end tests (python -m pytest ml/tests)
+  INTERFACE.md         the MQTT contract: topics, payloads, timing rules
+  README.md            the ML pipeline: data, features, experiments, training
+```

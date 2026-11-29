@@ -1,0 +1,5 @@
+22:09:50 choices from comparison.json: model lightgbm, dropping ['temp_th1', 'temp_th2', 'humi_th1', 'humi_th2']
+22:09:50 training lightgbm on 105,208 minutes (days 1-40), 154 features
+22:10:13 HMM filter: not used (val macro-F1 0.6313 -> 0.6313)
+22:10:13 UNKNOWN below confidence 0.444
+22:10:13 saved /Users/lukskoki/Desktop/UNI/UvA/DTE/Projekt/DTE-project/ml/model/model.txt (4.0 MB) and meta.json in 24s; validation: {'minutes': 17989, 'accuracy': 0.9056, 'balanced_accuracy': 0.6905, 'macro_f1': 0.6313, 'f1_eat': 0.7952, 'f1_take_meds': 0.6, 'accuracy_pm10min': 0.9219}

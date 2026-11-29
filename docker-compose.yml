@@ -1,0 +1,55 @@
+# The SDHAR-HOME digital twin, every service of the system:
+#   docker compose up -d --build        start it (the first start downloads the replay data, ~245 MB)
+#   docker compose run --rm smoke       check the replay and the activity model end to end (~30 s)
+#   docker compose down                 stop it (the data stays in the volume replay-data)
+# What each service does and how to use it: README.md and docs/.
+#
+# `broker` is a plain Mosquitto until the team's broker service replaces it. The other services
+# only need its name and port (MQTT_HOST, MQTT_PORT), so the broker can change without touching them.
+
+x-ml: &ml                    # replay and ml run from one image, built from ml/
+  build: ./ml
+  image: dte-ml:latest
+  environment: &mqtt
+    MQTT_HOST: broker
+    MQTT_PORT: "1883"
+  depends_on: [broker]
+  restart: unless-stopped
+
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    command: mosquitto -c /mosquitto-no-auth.conf
+    ports: ["1883:1883"]
+    restart: unless-stopped
+
+  replay:                    # plays the recorded days onto MQTT (docs/replay.md)
+    <<: *ml
+    command: python -m ml.service.replay
+    environment:
+      <<: *mqtt
+      REPLAY_SPEED: ${REPLAY_SPEED:-60}
+      REPLAY_DAYS: ${REPLAY_DAYS:-48-62}
+    volumes:
+      - replay-data:/data
+
+  ml:                        # one activity estimate per resident and minute (docs/ml.md)
+    <<: *ml
+    command: python -m ml.service
+    ports: ["8010:8010"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  smoke:                     # docker compose run --rm smoke: the end-to-end check
+    <<: *ml
+    command: python -m ml.service.smoke
+    volumes:
+      - replay-data:/data
+    restart: "no"
+    profiles: [check]
+
+volumes:
+  replay-data:

@@ -1,0 +1,42 @@
+22:06:19 164,288 labelled minutes: train 105,208, val 17,989, test 41,091; 158 features
+22:06:19 features: LightGBM, all features
+22:06:29 features: LightGBM, without absolute temperature/humidity
+22:06:39 features: chosen = without absolute temperature/humidity
+22:06:39 models: hour-of-day prior
+22:06:40 models: logistic regression
+22:06:42 models: random forest
+22:06:45 models: GRU
+  GRU epoch 1: loss 1.053  val macro-F1 0.510  (2s)
+  GRU epoch 2: loss 0.482  val macro-F1 0.523  (2s)
+  GRU epoch 3: loss 0.327  val macro-F1 0.545  (2s)
+  GRU epoch 4: loss 0.257  val macro-F1 0.520  (2s)
+  GRU epoch 5: loss 0.219  val macro-F1 0.522  (2s)
+  GRU epoch 6: loss 0.186  val macro-F1 0.522  (3s)
+22:07:01 models: chosen on validation = lightgbm
+22:07:01 representations: time snapshot (LightGBM)
+22:07:09 sources: time only
+22:07:16 sources: + BLE room
+22:07:23 sources: + ambient sensors
+22:07:33 sources: all but BLE
+22:07:43 sources: all but ambient
+22:07:50 weights: none
+22:08:00 weights: balanced (inverse frequency, cap 100)
+22:08:09 smoothing: HMM forward filter and Viterbi
+22:08:11 per_resident: model for user1 only
+22:08:18 per_resident: model for user2 only
+22:08:23 leakage: random split of minutes (75/25, days 1-62)
+22:08:28 leakage: split by day (train 1-47, test 48-62)
+22:08:32 retraining: train on days 1-47, predict days 48-54
+22:08:36 retraining: train on days 1-54, predict days 55-61
+22:08:40 retraining: train on days 1-61, predict days 62-62
+22:08:45 validation: train without WORK
+22:08:55 validation: train without COOK
+22:09:05 degraded: none (all sensors work)
+22:09:06 degraded: wristbands off
+22:09:08 degraded: BLE off
+22:09:09 degraded: medicine drawer (c2) off
+22:09:11 degraded: kitchen motion (m6) off
+22:09:12 masked_room: room from the other sensors
+22:09:17 drift: accuracy and PSI per day
+22:09:18 done in 179s -> /Users/lukskoki/Desktop/UNI/UvA/DTE/Projekt/DTE-project/ml/reports/comparison.json
+wrote /Users/lukskoki/Desktop/UNI/UvA/DTE/Projekt/DTE-project/ml/reports/comparison.md and 5 figures in /Users/lukskoki/Desktop/UNI/UvA/DTE/Projekt/DTE-project/ml/figures
