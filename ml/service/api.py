@@ -1,6 +1,6 @@
 """The model service's HTTP side (FastAPI; the interactive page is at /docs).
 
-MQTT is the main way in and out (see ml/INTERFACE.md). The HTTP side is for checking on the
+MQTT is the main way in and out (see docs/mqtt.md). The HTTP side is for checking on the
 service, for a backend that would rather ask than subscribe, and for feeding it without a broker.
 """
 from __future__ import annotations
@@ -9,7 +9,8 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from ml.schema import ACTIVITIES, EVENT_COLUMNS, UNKNOWN, USERS
+from common.schema import EVENT_COLUMNS, USERS
+from ml.schema import ACTIVITIES, UNKNOWN
 from ml.service.core import ActivityService, event_row, utc
 
 MAX_PREDICT_MINUTES = 2 * 24 * 60

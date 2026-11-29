@@ -5,8 +5,10 @@ when the simulated clock passes its time, together with the clock itself and the
 resident was labelled with. Everything downstream (the activity model, the backend, the frontend)
 sees the home as if it were happening now, and none of it reads the dataset.
 
-It is the `replay` service of [docker-compose.yml](../docker-compose.yml). It runs from the same
-image as the activity model; the code is [ml/service/replay.py](../ml/service/replay.py).
+It is the `replay` service of [docker-compose.yml](../docker-compose.yml), with its own folder and
+image: the code is [replay/replay.py](../replay/replay.py), the image [replay/Dockerfile](../replay/Dockerfile).
+What it shares with the activity model, the dataset preparation and the MQTT topics, is in
+[common/](../common).
 
 ## Start and watch
 
@@ -39,7 +41,7 @@ docker compose exec broker mosquitto_sub -v -t 'home/residents/+/location'   # t
 | `home/residents/{user}/true_activity` | when the labelled activity changes, and at every seek | yes | `{"ts": "...", "user": "user2", "activity": "EAT"}` (`null` = not labelled) |
 
 The sensor types, their values and their rooms are listed in
-[ml/INTERFACE.md](../ml/INTERFACE.md#topics). Rooms are `bathroom`, `bedroom`, `hallway`, `kitchen`,
+[docs/mqtt.md](mqtt.md#topics). Rooms are `bathroom`, `bedroom`, `hallway`, `kitchen`,
 `living_room`, `study`, and `away` for a resident whose BLE tag is not home.
 
 `true_activity` is the dataset's ground truth. Use it only in validation views, such as how often
@@ -108,7 +110,8 @@ Keep `REPLAY_DAYS` within 48-62 when showing how well the twin works. The model 
 
 The days come from the dataset's GitHub, one zip of about 15 MB per day. The replay also fetches the
 day before the first replay day, because a label that starts in the evening runs past midnight and
-says what the residents are doing when the replay starts. It prepares them into two tables
+says what the residents are doing when the replay starts. It prepares them with the same code that
+made the model's training data ([common/data.py](../common/data.py)), into two tables
 (`events.parquet`, `labels.parquet`) in the volume `replay-data`, so later starts are instant.
 
 The first start needs internet access to `raw.githubusercontent.com`. `docker compose down -v`

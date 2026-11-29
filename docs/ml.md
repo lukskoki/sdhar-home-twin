@@ -5,8 +5,9 @@ what each resident is doing, how sure the model is, and whether the data can be 
 the replay's events and clock from MQTT and publishes one estimate per resident and minute. It also
 has a small HTTP API.
 
-It is the `ml` service of [docker-compose.yml](../docker-compose.yml). The code is in
-[ml/service/](../ml/service) and the trained model in [ml/model/](../ml/model).
+It is the `ml` service of [docker-compose.yml](../docker-compose.yml), with its own image
+([ml/Dockerfile](../ml/Dockerfile)). The code is in [ml/service/](../ml/service) and the trained model
+in [ml/model/](../ml/model).
 
 ## Start and check
 
@@ -133,7 +134,7 @@ against the true activity on the bus: 92.4% of 2880 labelled minutes right, 8.8%
 ```
 
 Afterwards the replay goes back to the day and speed it had. The unit tests run with
-`python -m pytest ml/tests`; the Python setup is in [ml/README.md](../ml/README.md).
+`python -m pytest ml/tests replay/tests`; the Python setup is in [ml/README.md](../ml/README.md).
 
 ## Use it without a broker
 
@@ -163,7 +164,7 @@ BLE and wristband events take the resident as `sensor_id` and `presence`, `bpm` 
 ## Retrain it
 
 The served model in `ml/model/` was made by `python -m ml.train` on days 1-40. To make it again,
-follow the Python setup in [ml/README.md](../ml/README.md) (download the 62 days, `python -m ml.data`,
+follow the Python setup in [ml/README.md](../ml/README.md) (download the 62 days, `python -m common.data`,
 `python -m ml.train`), then `docker compose up -d --build` puts it in the image.
 
 ## When something is off

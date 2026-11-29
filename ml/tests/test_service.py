@@ -1,5 +1,6 @@
-"""The services: MQTT messages in the replay's format, the clock rules, the HTTP side, and the
-whole chain replay -> messages -> model service giving the same estimates as the model offline."""
+"""The model service: MQTT messages in the replay's format, the clock rules, the HTTP side, and the
+whole chain replay -> messages -> model service giving the same estimates as the model offline.
+The replay's own tests are in replay/tests."""
 import json
 import threading
 
@@ -7,12 +8,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from common.bus import Topics, activity_message, dumps, event_message
+from common.schema import LABELS_FILE, USERS, iso, utc_ns
 from ml.predict import ActivityModel
-from ml.schema import LABELS_FILE, USERS, iso, utc_ns
-from ml.service.bus import Topics, activity_message, dumps, event_message
 from ml.service.core import ActivityService, event_row
 from ml.service.mqtt import handle
-from ml.service.replay import Replayer, truth_changes
+from replay.replay import Replayer
 
 SHORT = "short history"
 
@@ -25,7 +26,7 @@ def model(model_dir):
 @pytest.fixture(scope="module")
 def labels():
     if not LABELS_FILE.exists():
-        pytest.skip("run python -m ml.data first")
+        pytest.skip("run python -m common.data first")
     lb = pd.read_parquet(LABELS_FILE)
     lb["start"], lb["end"] = utc_ns(lb["start"]), utc_ns(lb["end"])
     return lb
@@ -86,16 +87,6 @@ def test_handle_ignores_what_is_not_for_it():
         handle(svc, "home/sensors/contact/c1", "[1, 2]", t)
 
 
-def test_truth_changes_mark_gaps():
-    lb = pd.DataFrame({"user": ["user1"] * 3,
-                       "start": pd.to_datetime(["2022-06-10 07:00", "2022-06-10 07:30", "2022-06-10 09:00"], utc=True),
-                       "end": pd.to_datetime(["2022-06-10 07:30", "2022-06-10 08:00", "2022-06-10 10:00"], utc=True),
-                       "activity": ["EAT", "READ", "SLEEP"]})
-    tc = truth_changes(lb)
-    assert tc["activity"].tolist() == ["EAT", "READ", None, "SLEEP", None]
-    assert tc["t"].dt.strftime("%H:%M").tolist() == ["07:00", "07:30", "08:00", "09:00", "10:00"]
-
-
 def test_replay_to_service_equals_the_model_offline(model, events, labels):
     """Replayer -> MQTT messages (as JSON) -> handle -> ActivityService, clock ticks of 2.5 min
     (300x at two clock messages a second), compared with predict_frame on the same events."""
@@ -133,20 +124,6 @@ def test_replay_to_service_equals_the_model_offline(model, events, labels):
     assert truth and {"ts", "user", "activity"} == set(truth[0])
     msg = activity_message(live[-1])
     assert msg["ts"] == msg["minute"] and msg["probs"] == msg["top3"] and json.loads(dumps(msg)) == msg
-
-
-def test_seek_publishes_the_clock_first(events, labels):
-    conn = FakeConn()
-    r = Replayer(events[events["day"].between(50, 51)], labels, conn, Topics("dte"), speed=60, days=(50, 51))
-    conn.sent.clear()
-    r.seek_day(51)
-    topic, payload, retain = conn.sent[0]
-    assert topic == "dte/replay/clock" and retain and payload["day"] == 51 and payload["sim_ts"].endswith("T00:00:00.000000Z")
-    # then what each resident is doing at that moment (a label from the evening before), retained
-    truth = {t: p for t, p, _ in conn.sent[1:]}
-    assert set(truth) == {f"dte/residents/{u}/true_activity" for u in USERS}
-    assert all(p["activity"] and pd.Timestamp(p["ts"]) < pd.Timestamp(payload["sim_ts"]) for p in truth.values())
-    assert all(ret for _, _, ret in conn.sent)
 
 
 def test_clock_rules(model, events):

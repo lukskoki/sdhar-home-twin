@@ -6,15 +6,20 @@
 #
 # `broker` is a plain Mosquitto until the team's broker service replaces it. The other services
 # only need its name and port (MQTT_HOST, MQTT_PORT), so the broker can change without touching them.
+# Each service has its own folder and image. replay and ml are built from the repository root,
+# because both use the shared code in common/.
 
-x-ml: &ml                    # replay and ml run from one image, built from ml/
-  build: ./ml
+x-mqtt: &mqtt
+  MQTT_HOST: broker
+  MQTT_PORT: "1883"
+
+x-ml: &ml                    # the activity model's image, also used by the smoke check
+  build:
+    context: .
+    dockerfile: ml/Dockerfile
   image: dte-ml:latest
-  environment: &mqtt
-    MQTT_HOST: broker
-    MQTT_PORT: "1883"
+  environment: *mqtt
   depends_on: [broker]
-  restart: unless-stopped
 
 services:
   broker:
@@ -23,20 +28,25 @@ services:
     ports: ["1883:1883"]
     restart: unless-stopped
 
-  replay:                    # plays the recorded days onto MQTT (docs/replay.md)
-    <<: *ml
-    command: python -m ml.service.replay
+  replay:                    # plays the recorded days onto MQTT (replay/, docs/replay.md)
+    build:
+      context: .
+      dockerfile: replay/Dockerfile
+    image: dte-replay:latest
     environment:
       <<: *mqtt
       REPLAY_SPEED: ${REPLAY_SPEED:-60}
       REPLAY_DAYS: ${REPLAY_DAYS:-48-62}
     volumes:
       - replay-data:/data
+    depends_on: [broker]
+    restart: unless-stopped
 
-  ml:                        # one activity estimate per resident and minute (docs/ml.md)
+  ml:                        # one activity estimate per resident and minute (ml/, docs/ml.md)
     <<: *ml
     command: python -m ml.service
     ports: ["8010:8010"]
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
       interval: 10s
@@ -48,7 +58,6 @@ services:
     command: python -m ml.service.smoke
     volumes:
       - replay-data:/data
-    restart: "no"
     profiles: [check]
 
 volumes:

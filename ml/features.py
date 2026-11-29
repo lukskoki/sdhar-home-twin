@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ml.schema import ROOMS, TIMEZONE, USERS
+from common.schema import ROOMS, TIMEZONE, USERS
 
 LOCATIONS = ROOMS + ["away"]
 AWAY_AFTER_MIN = 10

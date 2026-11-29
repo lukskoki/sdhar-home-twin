@@ -43,12 +43,13 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
+from common.schema import AUTHOR_PRED_FILE, USERS, sensor_rooms
 from ml import hmm
 from ml.dataset import SPLITS, attach_labels, class_weights, labelled, load_events, load_features, split_mask
 from ml.features import LOCATIONS, build_features, feature_columns, feature_groups, snapshot_columns, source_columns
 from ml.metrics import coarse_scores, latency_ms, per_group, scores
 from ml.models import GBM, Forest, HourPrior, LogReg
-from ml.schema import ACTIVITIES, AUTHOR_PRED_FILE, ML_DIR, REPORT_DIR, USERS, sensor_rooms
+from ml.schema import ACTIVITIES, ML_DIR, REPORT_DIR
 from ml.validation import (
     ConfidenceGate, PSIReference, RangeCheck, SilenceCheck, gate_report, sensor_ages_many, source_ages_many,
     staleness, warning_kind,

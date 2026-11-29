@@ -1,8 +1,0 @@
-# The image needs the code, ml/model and ml/sensors.yaml; data comes in through a volume.
-data/
-reports/
-figures/
-tests/
-**/__pycache__/
-**/*.pyc
-.pytest_cache/

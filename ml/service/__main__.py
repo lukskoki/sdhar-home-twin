@@ -16,10 +16,10 @@ import os
 
 import uvicorn
 
+from common.bus import Broker
 from ml.predict import ActivityModel
 from ml.schema import MODEL_DIR
 from ml.service.api import create_app
-from ml.service.bus import Broker
 from ml.service.core import ActivityService
 from ml.service.mqtt import ModelBridge
 

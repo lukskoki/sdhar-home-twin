@@ -1,20 +1,21 @@
 """Shared fixtures. Tests that need the dataset or a trained model skip when those are missing
-(python -m ml.data, python -m ml.train)."""
+(python -m common.data, python -m ml.train)."""
 import os
 from pathlib import Path
 
 import pytest
 
+from common.schema import EVENTS_FILE
 from ml.dataset import load_events
-from ml.schema import EVENTS_FILE, MODEL_DIR
+from ml.schema import MODEL_DIR
 
-needs_data = pytest.mark.skipif(not EVENTS_FILE.exists(), reason="run python -m ml.data first")
+needs_data = pytest.mark.skipif(not EVENTS_FILE.exists(), reason="run python -m common.data first")
 
 
 @pytest.fixture(scope="session")
 def events():
     if not EVENTS_FILE.exists():
-        pytest.skip("run python -m ml.data first")
+        pytest.skip("run python -m common.data first")
     return load_events()
 
 

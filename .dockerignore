@@ -1,0 +1,12 @@
+# The images are built from the repository root, and each Dockerfile copies only the folders it
+# needs. Nothing below goes into any image: the data comes in through a volume.
+.git
+**/data
+**/tests
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv*
+ml/reports
+ml/figures
+docs

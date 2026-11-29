@@ -6,11 +6,9 @@ import time
 import numpy as np
 import pandas as pd
 
+from common.schema import EVENTS_FILE, FIRST_DAY, LABELS_FILE, USERS, sensor_rooms, utc_ns
 from ml.features import build_features, feature_columns
-from ml.schema import (
-    ACTIVITIES, EVENTS_FILE, FEATURES_CACHE, FIRST_DAY, LABELS_FILE, TEST_DAYS, TRAIN_DAYS, USERS, VAL_DAYS,
-    sensor_rooms, utc_ns,
-)
+from ml.schema import ACTIVITIES, FEATURES_CACHE, TEST_DAYS, TRAIN_DAYS, VAL_DAYS
 
 FIRST = pd.Timestamp(FIRST_DAY, tz="UTC")
 SPLITS = {"train": TRAIN_DAYS, "val": VAL_DAYS, "test": TEST_DAYS}
@@ -37,7 +35,7 @@ def features_for(ev: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_features() -> pd.DataFrame:
-    """All 62 days, cached in ml/data/clean/features.parquet (rebuilt when events.parquet is newer)."""
+    """All 62 days, cached in data/clean/features.parquet (rebuilt when events.parquet is newer)."""
     if FEATURES_CACHE.exists() and FEATURES_CACHE.stat().st_mtime > EVENTS_FILE.stat().st_mtime:
         feat = pd.read_parquet(FEATURES_CACHE)
     else:

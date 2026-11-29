@@ -1,22 +1,25 @@
 # ml: activity recognition for the SDHAR-HOME twin
 
 This package estimates, every minute, what each of the two residents is doing (one of 19 activities,
-or UNKNOWN when the estimate cannot be trusted). It is the machine learning part of the twin, and it
-also holds the replay: both run as Docker services that talk MQTT, so the rest of the team's system
-only needs a broker (see [INTERFACE.md](INTERFACE.md) for the topics and how to plug them in).
+or UNKNOWN when the estimate cannot be trusted). It is the machine learning part of the twin and runs
+as a Docker service that talks MQTT (how to use it: [docs/ml.md](../docs/ml.md); every topic:
+[docs/mqtt.md](../docs/mqtt.md)). The replay that feeds it is in [replay/](../replay), and what the two
+share, the dataset preparation, the sensors and the MQTT topics, is in [common/](../common).
 
 Everything is causal: the estimate for a minute only uses events up to that minute, so the twin can
 run it during a replay exactly as it would run in a real home.
 
 ## Setup and the full pipeline
 
+From the repository root:
+
 ```bash
 python -m pip install -r ml/requirements.txt       # add ml/requirements-gru.txt for the GRU comparison
-./ml/download_data.sh                              # SDHAR-HOME, 62 day zips, ~900 MB
-python -m ml.data                                  # -> ml/data/clean/events.parquet, labels.parquet (~1 min)
+./common/download_data.sh                          # SDHAR-HOME, 62 day zips, ~900 MB, into data/raw
+python -m common.data                              # -> data/clean/events.parquet, labels.parquet (~1 min)
 python -m ml.compare                               # all experiments -> ml/reports, ml/figures (3 min on an M5 Pro)
 python -m ml.train                                 # the twin's model -> ml/model (under a minute)
-python -m pytest ml/tests                          # tests (data and model tests skip if those are missing;
+python -m pytest ml/tests replay/tests             # tests (data and model tests skip if those are missing;
                                                    # the HTTP test needs ml/service/requirements.txt and httpx)
 ```
 
@@ -30,19 +33,20 @@ process that loads both LightGBM and PyTorch hangs or crashes, whichever comes f
 therefore trains the GRU in a process of its own (`python -m ml.gru`) that never loads LightGBM.
 Keep the two apart in your own scripts too; the twin needs only LightGBM.
 
-## Running it as services (Docker)
+## Running it as a service (Docker)
+
+From the repository root:
 
 ```bash
-docker compose -f ml/docker-compose.yml up --build      # Mosquitto + replay + model service
-docker compose -f ml/docker-compose.yml exec mosquitto mosquitto_sub -v -t 'home/residents/+/activity'
-docker compose -f ml/docker-compose.yml run --rm smoke  # one day at 3600x: estimates on the broker = model offline
+docker compose up -d --build                # the broker, the replay and the model service
+docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'
+docker compose run --rm smoke               # one day at 3600x: estimates on the broker = model offline
 ```
 
-`python -m ml.service.replay` plays the replay days (48-62) onto MQTT in simulated time, with a clock
-and the true activity; `python -m ml.service` turns them into one estimate per resident and minute on
-`home/residents/{user}/activity` and serves HTTP on port 8010 (`/docs`). One image runs both
-(`ml/Dockerfile`, packages in `ml/service/requirements.txt`). [INTERFACE.md](INTERFACE.md) has every
-topic and payload, the environment variables, the timing rules and the compose lines for the team.
+`python -m ml.service` turns the replay's events into one estimate per resident and minute on
+`home/residents/{user}/activity` and serves HTTP on port 8010 (`/docs`). Its image is `ml/Dockerfile`
+(packages in `ml/service/requirements.txt`), built from the repository root because it also needs
+`common/`. How to use it: [docs/ml.md](../docs/ml.md).
 
 ## Using it in the twin (Python)
 
@@ -52,7 +56,7 @@ from ml.predict import ActivityModel, OnlinePredictor
 model = ActivityModel.load()                 # ml/model/model.txt + meta.json
 live = OnlinePredictor(model)
 
-# for every replayed event (same columns as ml/data/clean/events.parquet):
+# for every replayed event (same columns as data/clean/events.parquet):
 live.add_event(ts, sensor_id, sensor_type, room, value, state)
 
 # once per simulated minute:
@@ -117,9 +121,7 @@ scores 87.0% accuracy and 0.579 macro-F1 on the test days (the dataset authors' 
 
 | file | what |
 | --- | --- |
-| `schema.py` | paths, days of each split, residents, the 19 activities, rooms |
-| `sensors.yaml` | the 33 ambient sensors: type, room, object (the dataset has no map; inferred from BLE) |
-| `data.py` | raw zips -> one clean event table and activity intervals |
+| `schema.py` | the days of each split, the 19 activities, where the model and the reports go |
 | `features.py` | the features, one row per resident per minute (same code offline and live) |
 | `buffer.py` | the rolling event buffer the live predictor builds features from |
 | `dataset.py` | feature table, labels, split, class weights |
@@ -129,5 +131,10 @@ scores 87.0% accuracy and 0.579 macro-F1 on the test days (the dataset authors' 
 | `metrics.py` | accuracy, macro-F1, F1 of EAT and TAKE MEDS, accuracy within 10 minutes |
 | `compare.py`, `report.py` | the experiments, tables and figures |
 | `train.py`, `predict.py` | the twin's model and how the twin calls it |
-| `service/` | the services: `replay.py`, the model service (`core.py`, `mqtt.py`, `api.py`), the topics (`bus.py`), `smoke.py` |
-| `Dockerfile`, `docker-compose.yml`, `INTERFACE.md` | the image for both services, a compose to try them, the contract for the team |
+| `service/` | the model service (`core.py`, `mqtt.py`, `api.py`) and the end-to-end check (`smoke.py`) |
+| `Dockerfile` | the model service's image, built from the repository root |
+
+Shared with the replay, in [common/](../common): `data.py` (raw zips -> one clean event table and
+activity intervals), `sensors.yaml` (the 33 ambient sensors: type, room, object; the dataset has no
+map, so it was inferred from BLE), `schema.py` (data paths, residents, rooms, time format) and `bus.py`
+(the MQTT topics and messages).

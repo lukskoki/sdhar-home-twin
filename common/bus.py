@@ -1,6 +1,6 @@
 """MQTT settings, topics and message formats shared by the replay and the model service.
 
-This is the contract in ml/INTERFACE.md: change the two together, because the broker and the
+This is the contract in docs/mqtt.md: change the two together, because the broker and the
 backend are built on it.
 """
 from __future__ import annotations
@@ -13,11 +13,9 @@ import threading
 import uuid
 from dataclasses import dataclass
 
-import pandas as pd
+from common.schema import iso  # the format of every `ts` on the bus
 
-from ml.schema import iso  # noqa: F401  (the format of every `ts` on the bus)
-
-log = logging.getLogger("ml.service")
+log = logging.getLogger("mqtt")
 
 
 @dataclass

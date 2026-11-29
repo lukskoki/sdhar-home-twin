@@ -1,18 +1,19 @@
-"""Turn the raw SDHAR-HOME day zips into clean tables.
+"""Turn the raw SDHAR-HOME day zips into clean tables: the training data of the model, and what
+the replay plays.
 
-    python -m ml.data
+    python -m common.data
 
-Output
-  ml/data/clean/events.parquet              one row per sensor event, all 62 days, sorted by ts
-  ml/data/clean/labels.parquet              activity intervals per resident (user, start, end, activity)
-  ml/data/clean/author_predictions.parquet  the dataset authors' own model output, a baseline
+Output (in data/, or DTE_DATA_DIR)
+  clean/events.parquet              one row per sensor event, every downloaded day, sorted by ts
+  clean/labels.parquet              activity intervals per resident (user, start, end, activity)
+  clean/author_predictions.parquet  the dataset authors' own model output, a baseline
 
 Choices made here (worth a line in the report):
   * gyro.csv from the wristbands is skipped (~95% of the raw size, not needed
     for room-level activity recognition).
   * Duplicate rows (same sensor, same value, a few ms apart) are dropped.
   * Ambient sensors keep their dataset id (c1, m3, v7, ...); their room is in
-    ml/sensors.yaml.
+    common/sensors.yaml.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ml.schema import (
+from common.schema import (
     AUTHOR_PRED_FILE, CLEAN_DIR, EVENTS_FILE, EVENT_COLUMNS, LABELS_FILE, RAW_DIR, ROOM_NAMES, utc_ns,
 )
 
@@ -152,7 +153,7 @@ def to_intervals(points: pd.DataFrame) -> pd.DataFrame:
 def main() -> int:
     zips = sorted(ZIP_DIR.glob("DAY_*.zip"), key=lambda p: int(re.search(r"\d+", p.name).group()))
     if not zips:
-        print(f"No zips in {ZIP_DIR}. Run ml/download_data.sh first.", file=sys.stderr)
+        print(f"No zips in {ZIP_DIR}. Run common/download_data.sh first.", file=sys.stderr)
         return 1
     all_ev, all_lb, all_pr = [], [], []
     for z in zips:

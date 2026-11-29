@@ -1,6 +1,6 @@
 """The model service's MQTT side: the replayed events and the replay clock in, estimates out.
 
-The topics and payloads are in ml/INTERFACE.md (and ml.service.bus). Messages are read in a
+The topics and payloads are in docs/mqtt.md (and common.bus). Messages are read in a
 worker thread, in the order they arrive, so the network loop never waits for the model.
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ import logging
 import queue
 import threading
 
-from ml.service.bus import Broker, Connection, Topics, activity_message
+from common.bus import Broker, Connection, Topics, activity_message
 from ml.service.core import ActivityService
 
 log = logging.getLogger("ml.service")

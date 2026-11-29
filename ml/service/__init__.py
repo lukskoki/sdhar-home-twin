@@ -1,5 +1,5 @@
 """The activity model as a service for the digital twin (python -m ml.service, or the Docker image
-built from ml/Dockerfile). See "Running it as a service" in ml/README.md.
+built from ml/Dockerfile). How to use it: docs/ml.md.
 
   core.ActivityService  the model behind a simulated clock: events in, one estimate per resident
                         and simulated minute out

@@ -1,14 +1,9 @@
-# Replay and activity model: how to plug them in
+# MQTT contract
 
-Two services, built from one Docker image (`ml/Dockerfile`):
-
-- **replay** plays the recorded SDHAR-HOME days onto MQTT in simulated time: every sensor, BLE
-  and wristband event at its moment, a clock, and the dataset's labels as the true activity.
-- **ml** listens to the replay and publishes, for every simulated minute, an activity estimate
-  for each resident, with a confidence, a status and warnings when the data can't be trusted. It
-  also has a small HTTP API.
-
-They only talk MQTT (plus HTTP for ml), so they work with any broker.
+What the replay and the activity model publish, and what the other services can rely on. Both
+services only talk MQTT (the model also HTTP), so they work with any broker. In code, the topics
+and message formats are [common/bus.py](../common/bus.py): change the two together, because the
+broker, the backend and the frontend are built on them.
 
 ```
 recorded days -> replay --MQTT--> broker --MQTT--> ml --MQTT--> broker --> backend / frontend
@@ -16,53 +11,7 @@ recorded days -> replay --MQTT--> broker --MQTT--> ml --MQTT--> broker --> backe
                  true activity                     resident and minute
 ```
 
-## Plug them in
-
-The team repo's `docker-compose.yml` already has both. To add them to another compose file, copy
-the `ml/` folder next to it and add this (`broker` is whatever the broker service is called):
-
-```yaml
-services:
-  replay:
-    build: ./ml
-    command: python -m ml.service.replay
-    environment:
-      MQTT_HOST: broker
-      REPLAY_SPEED: "60"          # simulated seconds per real second
-    volumes:
-      - replay-data:/data         # the replay days are downloaded here on the first start
-    depends_on: [broker]
-  ml:
-    build: ./ml
-    command: python -m ml.service
-    environment:
-      MQTT_HOST: broker
-    ports: ["8010:8010"]          # HTTP: http://localhost:8010/docs
-    depends_on: [broker]
-volumes:
-  replay-data:
-```
-
-To try them before the team broker exists, `ml/docker-compose.yml` runs both with Mosquitto as a
-stand-in: `docker compose -f ml/docker-compose.yml up --build`.
-
-On its first start the replay downloads the replay days of the dataset from its GitHub, plus the
-day before for the labels that run past midnight (16 days, about 245 MB), and prepares them into
-the volume: 20 s on a MacBook. Later starts are instant. The image is about 1 GB on disk.
-
-| Variable | Service | Default | Meaning |
-|---|---|---|---|
-| `MQTT_HOST` | both | (none) | the broker; ml without it serves HTTP only |
-| `MQTT_PORT` | both | `1883` | |
-| `MQTT_USERNAME`, `MQTT_PASSWORD` | both | (none) | if the broker asks for them |
-| `MQTT_PREFIX` | both | `home` | first part of every topic |
-| `REPLAY_SPEED` | replay | `60` | simulated seconds per real second (60 = an hour a minute) |
-| `REPLAY_DAYS` | replay | `48-62` | dataset days to play; the model never saw them in training |
-| `REPLAY_LOOP` | replay | `1` | start again after the last day |
-| `REPLAY_PAUSED` | replay | `0` | `1` = start paused |
-| `REPLAY_TRUTH` | replay | `1` | also publish the true activity |
-| `MQTT_RETAIN` | ml | `1` | the broker keeps each resident's newest estimate |
-| `ML_PORT` | ml | `8010` | HTTP port |
+How to run and use each service: [replay.md](replay.md) and [ml.md](ml.md).
 
 ## Topics
 
@@ -84,7 +33,7 @@ values are `null`.
 Residents: `user1`, `user2`. Rooms: `bathroom`, `bedroom`, `hallway`, `kitchen`, `living_room`,
 `study`, and `away` for a BLE location (not home).
 
-Ambient sensors (ids from the dataset; rooms and objects are in `ml/sensors.yaml`):
+Ambient sensors (ids from the dataset; rooms and objects are in [common/sensors.yaml](../common/sensors.yaml)):
 
 | Type | `value` and `state` | Sensors |
 |---|---|---|
@@ -139,7 +88,7 @@ MEDITATE, OUT HOME, PET, READ, RELAX, SHOWER, SLEEP, TAKE MEDS, WATCH TV, WORK, 
 - The model was trained on days 1-40 and tuned on days 41-47. On the replay days 48-62 it is right
   in 87% of the labelled minutes (macro-F1 0.58; the dataset authors' own model: 72.5%). 5% of
   them fall below the confidence threshold and come out `UNKNOWN`, and 90% of the rest are right.
-  `no data` comes from gaps in the recording itself. See `ml/reports/run_report.md`.
+  `no data` comes from gaps in the recording itself. See [ml/reports/run_report.md](../ml/reports/run_report.md).
 
 ## Controlling the replay
 
@@ -151,27 +100,3 @@ Publish JSON to `home/replay/control`:
 | `{"action": "seek", "ts": "2022-06-14T07:30:00Z"}` | jump to a moment |
 | `{"action": "speed", "value": 300}` | simulated seconds per real second |
 | `{"action": "pause"}`, `{"action": "resume"}` | stop and go on; the clock keeps coming, with `"paused": true` |
-
-## The model's HTTP side
-
-`http://localhost:8010/docs` has all of it, interactive.
-
-| Request | Answer |
-|---|---|
-| `GET /health` | up or not, the clock, counts, the broker connection |
-| `GET /model` | model version, training days, activities, the UNKNOWN threshold, validation scores |
-| `GET /activity`, `GET /activity/{user}` | the newest estimates |
-| `POST /events`, `POST /clock`, `POST /reset` | feed it without a broker: events as in the topics, then `{"now": "...Z"}` returns the estimates of the minutes passed |
-| `POST /predict` | estimates for given events and minutes, without touching the live state |
-
-## Check that it works
-
-```
-docker compose -f ml/docker-compose.yml up -d --build
-docker compose -f ml/docker-compose.yml exec mosquitto mosquitto_sub -v -t 'home/residents/+/activity'
-curl localhost:8010/activity
-docker compose -f ml/docker-compose.yml run --rm smoke
-```
-
-The last one plays one day at 3600x and checks that every estimate on the broker equals what the
-model gives offline on the same events (then puts the replay back where it was).

@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from common.schema import sensor_rooms
 from ml.buffer import EventBuffer
 from ml.features import LOOKBACK_MIN, build_features, feature_columns, feature_groups
-from ml.schema import sensor_rooms
 
 
 @pytest.mark.parametrize("when", ["2022-06-10 06:31", "2022-06-12 21:07", "2022-06-15 13:45"])

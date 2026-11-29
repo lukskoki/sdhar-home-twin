@@ -5,7 +5,7 @@ from collections import deque
 
 import pandas as pd
 
-from ml.schema import utc_ns
+from common.schema import utc_ns
 
 COLUMNS = ["ts", "sensor_id", "sensor_type", "room", "value", "state"]
 

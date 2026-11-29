@@ -20,9 +20,10 @@ import time
 
 import pandas as pd
 
+from common.bus import Broker, Connection
+from common.schema import EVENTS_FILE, FIRST_DAY, utc_ns
 from ml.predict import ActivityModel
-from ml.schema import EVENTS_FILE, MODEL_DIR, UNKNOWN, utc_ns
-from ml.service.bus import Broker, Connection
+from ml.schema import MODEL_DIR, UNKNOWN
 
 SHORT = "short history"
 
@@ -43,7 +44,7 @@ def main(argv=None) -> int:
     truth: list = []
     done = threading.Event()
     frozen = threading.Event()             # set once the estimates are collected
-    t0 = pd.Timestamp("2022-04-23", tz="UTC") + pd.Timedelta(days=args.day - 1)
+    t0 = pd.Timestamp(FIRST_DAY, tz="UTC") + pd.Timedelta(days=args.day - 1)
     t_end = (t0 + pd.Timedelta(hours=min(args.hours, 24)) - pd.Timedelta(minutes=1)).floor("min")
     want = None
 

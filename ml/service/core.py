@@ -18,9 +18,10 @@ from typing import Callable
 
 import pandas as pd
 
+from common.schema import ROOM_NAMES, iso
 from ml.features import LOOKBACK_MIN
 from ml.predict import ActivityModel, OnlinePredictor
-from ml.schema import MODEL_DIR, ROOM_NAMES, iso
+from ml.schema import MODEL_DIR
 
 log = logging.getLogger("ml.service")
 ONE_MIN = pd.Timedelta(minutes=1)

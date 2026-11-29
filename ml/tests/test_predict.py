@@ -3,8 +3,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from common.schema import USERS
 from ml.predict import ActivityModel, OnlinePredictor
-from ml.schema import ACTIVITIES, UNKNOWN, USERS
+from ml.schema import ACTIVITIES, UNKNOWN
 
 KEYS = {"user", "minute", "activity", "model_activity", "confidence", "group", "top3", "status", "warnings",
         "model_version"}

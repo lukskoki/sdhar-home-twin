@@ -15,7 +15,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | Service | What it does | Code | Docs | Status |
 | --- | --- | --- | --- | --- |
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
-| `replay` | plays the recorded days onto MQTT in simulated time | [`ml/service/replay.py`](ml/service/replay.py) | [docs/replay.md](docs/replay.md) | ready |
+| `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
 | backend, frontend | the twin's state and views | | | to be added |
 
@@ -27,7 +27,7 @@ You need Docker (Docker Desktop on macOS and Windows). From the repository root:
 docker compose up -d --build
 ```
 
-The first start builds the image (about half a minute). The replay then downloads the replay days of
+The first start builds the images (about a minute). The replay then downloads the replay days of
 the dataset into the volume `replay-data` and prepares them (about 245 MB, 20 s). Later starts take
 seconds.
 
@@ -81,24 +81,33 @@ UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
 | `home/residents/{user}/activity` | ml | yes | the model's estimate |
 
 Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
-are in [ml/INTERFACE.md](ml/INTERFACE.md).
+are in [docs/mqtt.md](docs/mqtt.md).
 
 ## Adding a service
 
 Add it to `docker-compose.yml`, connect it to `broker:1883` and use the topics above. To replace
 the stand-in broker, name the new broker service `broker` (or change `MQTT_HOST` of `replay` and
 `ml`). If it needs a username and password, set `MQTT_USERNAME` and `MQTT_PASSWORD` for both.
+A service in Python can reuse [`common/bus.py`](common/bus.py): the topics, the message formats and a
+client that reconnects by itself.
 
 ## Repository layout
 
+Each service has its own folder and Docker image. What the replay and the model share is in
+`common/`, so it exists once: the replay plays exactly the cleaned events the model was trained on.
+
 ```text
 docker-compose.yml     every service of the system
-docs/                  how to use the replay and the activity model
-ml/                    the activity model and the replay: one Python package, one Docker image
-  service/             the services: replay.py, the model service, the MQTT topics (bus.py), the smoke check
+docs/                  how to use the replay and the model (replay.md, ml.md) and the MQTT contract (mqtt.md)
+replay/                the replay service: replay.py, Dockerfile, tests/
+ml/                    the activity model: training pipeline, model service, Dockerfile
+  service/             the model service (python -m ml.service) and the end-to-end smoke check
   model/               the trained model the service runs (4 MB)
   reports/, figures/   how the model was chosen: comparison tables and charts
-  tests/               unit and end-to-end tests (python -m pytest ml/tests)
-  INTERFACE.md         the MQTT contract: topics, payloads, timing rules
+  tests/               unit tests and the replay -> model chain
   README.md            the ML pipeline: data, features, experiments, training
+common/                shared by replay and ml: dataset preparation (data.py), sensors.yaml,
+                       paths and names (schema.py), MQTT topics and messages (bus.py)
 ```
+
+Tests: `python -m pytest ml/tests replay/tests` (the Python setup is in [ml/README.md](ml/README.md)).

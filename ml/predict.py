@@ -17,7 +17,7 @@ so the twin can run it during a replay exactly as it would run in a real home.
     # 2) batch: many minutes at once (same numbers as calling step every minute from minutes[0])
     table = model.predict_frame(events, minutes)
 
-Events use the columns of ml/data/clean/events.parquet (python -m ml.data):
+Events use the columns of data/clean/events.parquet (python -m common.data):
     ts           UTC timestamp
     sensor_id    ambient sensor id (c1..c8, m1..m8, v1..v11, p1, p2, th1, th2, l1, l2),
                  or the resident (user1, user2) for BLE and wristband readings
@@ -49,11 +49,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from common.schema import USERS, iso, sensor_rooms
 from ml import hmm
 from ml.buffer import EventBuffer
 from ml.features import LOOKBACK_MIN, build_features
 from ml.metrics import COARSE
-from ml.schema import ACTIVITIES, MODEL_DIR, UNKNOWN, USERS, iso, sensor_rooms
+from ml.schema import ACTIVITIES, MODEL_DIR, UNKNOWN
 from ml.validation import (
     PERSONAL, RangeCheck, SilenceCheck, sensor_ages_many, source_ages, source_ages_many, staleness,
 )

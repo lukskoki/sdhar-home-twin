@@ -1,13 +1,13 @@
-"""python -m ml.service.replay: plays the recorded SDHAR-HOME days onto MQTT in simulated time.
+"""python -m replay: plays the recorded SDHAR-HOME days onto MQTT in simulated time.
 
 Every recorded event is published when the simulated clock passes its timestamp, so the rest of
 the system sees the home "live". The clock runs REPLAY_SPEED times faster than real time and is
 published (retained) twice a second, always after the events up to that time. The dataset's own
 labels go out on a separate topic as the true activity, for validation only. The topics and
-payloads are in ml/INTERFACE.md.
+payloads are in docs/mqtt.md.
 
 Environment
-  MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD, MQTT_PREFIX   the broker (see ml.service.bus)
+  MQTT_HOST, MQTT_PORT, MQTT_USERNAME, MQTT_PASSWORD, MQTT_PREFIX   the broker (see common.bus)
   REPLAY_SPEED     simulated seconds per real second (default 60: one hour a minute)
   REPLAY_DAYS      dataset days to play (default 48-62, the days the model never saw in training)
   REPLAY_LOOP      1 (default) = start again after the last day
@@ -15,7 +15,7 @@ Environment
   REPLAY_TRUTH     1 (default) = also publish the true activity
   REPLAY_FETCH     1 (default) = if the data is missing, download those days of the dataset and the
                    day before (whose labels run past midnight), about 15 MB a day, and prepare them
-                   once; DTE_DATA_DIR is where the data lives
+                   once (common.data); DTE_DATA_DIR is where the data lives
 
 Control while it runs, as JSON on PREFIX/replay/control:
   {"action": "seek", "day": 53}   {"action": "seek", "ts": "2022-06-14T07:30:00Z"}
@@ -34,10 +34,11 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-from ml.schema import EVENTS_FILE, LABELS_FILE, RAW_DIR, sensor_rooms, utc_ns
-from ml.service.bus import Broker, Connection, Topics, event_message, iso
+from common import data
+from common.bus import Broker, Connection, Topics, event_message
+from common.schema import EVENTS_FILE, LABELS_FILE, RAW_DIR, iso, sensor_rooms, utc_ns
 
-log = logging.getLogger("ml.replay")
+log = logging.getLogger("replay")
 CLOCK_EVERY = 0.5          # real seconds between clock messages
 DATASET = ("https://raw.githubusercontent.com/raugom13/"
            "SDHAR-HOME-A-Sensor-Dataset-for-Human-Activity-Recognition-at-Home/main/DAY_{day}.zip")
@@ -60,13 +61,13 @@ def _days_in(path) -> set[int]:
 def ensure_data(days: tuple[int, int], fetch: bool = True) -> None:
     """Make sure the clean tables hold every replay day and the day before it (a label that starts
     in the evening runs past midnight, so that day says what the residents do when the replay
-    starts): download the missing day zips from the dataset's GitHub and run python -m ml.data."""
+    starts): download the missing day zips from the dataset's GitHub and run python -m common.data."""
     want = set(range(max(1, days[0] - 1), days[1] + 1))
     missing = want - _days_in(EVENTS_FILE)
     if not missing and LABELS_FILE.exists():
         return
     if not fetch:
-        raise SystemExit(f"{EVENTS_FILE} lacks days {sorted(missing)}; prepare the data (python -m ml.data) "
+        raise SystemExit(f"{EVENTS_FILE} lacks days {sorted(missing)}; prepare the data (python -m common.data) "
                          "or set REPLAY_FETCH=1")
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for day in sorted(want):
@@ -79,8 +80,7 @@ def ensure_data(days: tuple[int, int], fetch: bool = True) -> None:
             shutil.copyfileobj(r, f)
         part.rename(z)
     log.info("preparing the clean tables from %s", RAW_DIR)
-    from ml import data                   # reads every DAY_*.zip in RAW_DIR
-    if data.main() != 0:
+    if data.main() != 0:                  # reads every DAY_*.zip in RAW_DIR
         raise SystemExit("could not prepare the data")
 
 
