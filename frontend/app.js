@@ -144,7 +144,7 @@ const dateLabel = (d) => fmtDate.format(new Date(`${d}T00:00:00Z`));
 const METRICS = [
   ["sleep", "Sleep (night)"], ["night_bathroom_visits", "Night bathroom visits"], ["meals", "Meals"],
   ["medication", "Medication"], ["time_out_of_home", "Time out of home"], ["steps", "Steps"],
-  ["active_minutes", "Active minutes"], ["heart_rate", "Heart rate"],
+  ["heart_rate", "Heart rate"],
 ];
 
 function minutesText(m) {
@@ -167,7 +167,6 @@ function metricValue(key, m) {
     case "time_out_of_home": return { main: minutesText(m.value),
       sub: `${minutesText(m.observed_min)} BLE away · ${minutesText(m.estimated_min)} likely out · model OUT HOME ${minutesText(m.cross_check.value)}` };
     case "steps": return { main: m.value.toLocaleString("en-GB"), sub: "" };
-    case "active_minutes": return { main: minutesText(m.value), sub: m.rule || "" };
     case "heart_rate": return { main: `${Math.round(m.value)} bpm`, sub: `min ${Math.round(m.min)} · max ${Math.round(m.max)}` };
     default: return { main: String(m.value), sub: "" };
   }
@@ -195,6 +194,15 @@ function metricRow(key, label, m) {
       style="width:${pct}%"></span></span>${pct}%</span></td></tr>`;
 }
 
+function shortHistory(row) {
+  const s = row.short_history;
+  if (!s || !s.read_minutes) return "";
+  const night = s.read_minutes - s.minutes;
+  return ` · <span title="The model's inputs look back ${s.lookback_min} min; until then after a run starts its estimates are less sure. From the twin's run start, not from the model's warnings.">${
+    s.minutes ? `${minutesText(s.minutes)} of the day` : ""}${s.minutes && night ? " and " : ""}${
+    night ? `${minutesText(night)} of the night before` : ""} in the model's short history (run start + ${s.lookback_min} min, until ${s.until_local})</span>`;
+}
+
 function dailyCard(user, row, live) {
   if (!row) return `<article class="tile"><h3><span>${esc(user)}</span></h3><p class="small muted">Nothing recorded for this day.</p></article>`;
   const cov = Math.round(row.coverage * 100);
@@ -202,7 +210,7 @@ function dailyCard(user, row, live) {
     ? ` · this run has recorded ${Math.round(live.coverage * 100)}% of it so far; showing run ${row.run_id}, which recorded more` : "";
   return `<article class="tile">
     <h3><span>${esc(user)}</span><span class="small">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
-    <p class="day-meta">run ${row.run_id}${liveNote}</p>
+    <p class="day-meta">run ${row.run_id}${liveNote}${shortHistory(row)}</p>
     <table class="metrics"><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
       <th scope="col">Unobserved</th></tr></thead>
     <tbody>${METRICS.map(([k, label]) => row.metrics[k] ? metricRow(k, label, row.metrics[k]) : "").join("")}</tbody></table>

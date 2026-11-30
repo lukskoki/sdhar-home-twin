@@ -194,22 +194,41 @@ A span with nothing observed gives `null` ("not computable").
 | Medication | the model, TAKE MEDS | estimated | episodes of at least 1 minute (merged across 5 min), with times, plus the alerts' judgement of the usual window | no sure estimate |
 | Time out of home | BLE `away` + the hall rule's `likely out` | observed, estimated, or mixed (both parts given) | minutes out; the model's OUT HOME minutes alongside as a cross-check, never the source | house gap, unknown, last seen inside, BLE lost, not recorded |
 | Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | as for heart rate. A day with no reading above 0 is "not computable" |
-| Active minutes | the wristband | observed | minutes with >= 60 steps placed in them | as for heart rate. Steps that arrive after a silence can't be placed in a minute (noted) |
 | Heart rate | the wristband | observed | mean, min and max of the minute means | band silent while not known to be out. Minutes out of home without band data are left out of the span (noted) |
 
 **Sleep onset and wake-up.** Runs of SLEEP minutes, broken only by more than 10 minutes the model
 shows as something else; minutes it is unsure about never break a run. A run counts from 30 SLEEP
 minutes on. Onset is the first such run's start, final wake-up the last one's end. Both must be seen:
-the model must have given a sure estimate within 30 minutes before onset (and after wake-up).
+the model must have given a sure estimate of something other than SLEEP within 30 minutes before
+onset (and after wake-up; `metrics.sleep_edge_lookback_min` in settings.yaml, with its reason).
 Otherwise the night is "not computable", never 0. That covers a recording that starts while the
-resident is asleep. Still asleep at 10:00 is counted until then and noted.
+resident is asleep, which would otherwise report onset at the moment the recording began (00:00
+after a seek). Still asleep at 10:00 is counted until then and noted.
 
 **Steps are the band's own daily count.** The counter resets at local midnight (a reading of 0 at
 22:00 UTC in summer) and sends a reading only while the resident moves: about one a minute when
 walking, none for hours when still or out of home. Steps walked away from home arrive as one jump at the
-next reading. So the day's steps are the count itself, not a sum of differences. A difference is
-placed in a minute, for active minutes, only if the previous reading is at most 2 minutes old. On days
-48-62 the stored steps equal the counter's daily maximum for all 30 complete resident-days.
+next reading. So the day's steps are the count itself, not a sum of differences. On days 48-62 the
+stored steps equal the counter's daily maximum for all 30 complete resident-days. The ledger keeps
+each minute's newest count (`steps_counter`), nothing per minute beyond it.
+
+**No active minutes (dropped in the S3 review).** An "active minute" (at least N steps in one minute)
+needs steps per minute. This band sends a count only now and then while the resident moves, with a
+median of about 17 steps per reading, so a per-minute threshold measures how often the band reports,
+not how active the resident is: with 60 steps per minute most days had 0-8 active minutes. The daily
+step count stays. Listed as a limitation in [report_alignment.md](report_alignment.md) (row 16).
+
+**Short history.** For the first minutes after a run starts (the first clock, a seek, the loop), some
+of the model's inputs look back further than the run has been going, so its estimates are less sure
+(the model says so in its `short history` warning). The twin does not parse that sentence: it takes
+the span from its own run start and the model's lookback, `lookback_min` from `ml/model/meta.json`.
+The model does not write that key yet; until it does, the backend uses 240 min, the value of
+`ml.features.LOOKBACK_MIN` (a test checks they agree; see the meta.json section of
+[mqtt.md](mqtt.md)). Each daily row records `short_history_minutes`, the recorded minutes of the day
+in [run start, run start + lookback), and `short_history.read_minutes`, the same over everything the
+day's metrics read (its night from 20:00 the evening before included). The panel shows both next to
+the run. After a prefill this is the first replay day's 02:00-06:00 (240 min); a seek mid-day adds
+the 4 h after the seek to that day.
 
 **Bathroom visits are debounced in the transition.** A BLE room becomes the "settled" room only after
 BLE has placed the resident there for 60 s without a break, and is left only after 60 s elsewhere. A
@@ -230,11 +249,11 @@ alert rules, so they don't change the rules version.
 | Table | Rows |
 | --- | --- |
 | `runs` | one per run: simulated start, wall-clock start, last simulated time |
-| `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, steps, heart rate, the debounced room) and the model's estimate for that minute |
+| `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, heart rate, the wristband's step count if one arrived, the debounced room) and the model's estimate for that minute |
 | `health` | every gap: house gap, ambient outage, not detected, stale sensor (start, detected, end) |
 | `alerts` | every alert with its status (active, resolved, expired, closed) and resolution |
 | `occurrences` | every judged routine window: seen, suppressed or raised, with its reasons |
-| `daily` | one per resident and local date: the care metrics, the run they come from and its coverage (the guard above) |
+| `daily` | one per resident and local date: the care metrics, the run they come from, its coverage (the guard above) and the minutes in the model's short history |
 | `truth` | the dataset's labels, for validation only |
 
 An existing database (the volume) gets new columns when the backend starts.

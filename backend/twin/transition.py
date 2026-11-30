@@ -35,7 +35,6 @@ from backend.twin.state import (AWAY, ESTIMATED, INDOOR_ROOMS, OBSERVED, ONE_MIN
                                 Home, LedgerRow, Outputs, Value, floor_minute, initial_state)
 
 STATE_TEXT_TYPES = ("contact", "movement", "vibration")
-STEPS_PLACE_S = 120.0     # a step-count rise is placed in a minute only if the previous reading is this recent
 
 
 class Tx:
@@ -150,12 +149,10 @@ def close_minute(tx: Tx, minute: datetime) -> None:
             run_id=h.run_id, minute=minute, user=user, room=r.location.value, room_provenance=r.location.provenance,
             detection=r.detection, reading=r.not_detected.reading if r.not_detected else None,
             house_gap=h.house_gap is not None, ambient_outage=h.ambient_outage is not None, band_alive=alive,
-            steps=band.minute_steps if alive else None,
             bpm=band.minute_bpm_sum / band.minute_bpm_n if band.minute_bpm_n else None,
             steps_counter=band.minute_counter, settled_room=r.settled_room))
-        if band.minute_steps or band.minute_bpm_n or band.minute_counter is not None:
-            tx.resident(user).band = replace(band, minute_steps=0.0, minute_bpm_sum=0.0, minute_bpm_n=0,
-                                             minute_counter=None)
+        if band.minute_bpm_n or band.minute_counter is not None:
+            tx.resident(user).band = replace(band, minute_bpm_sum=0.0, minute_bpm_n=0, minute_counter=None)
 
 
 def end_house_gap(tx: Tx, t: datetime) -> None:
@@ -234,15 +231,10 @@ def apply_band(tx: Tx, msg: Msg) -> None:
             band = replace(band, bpm=Value(v, OBSERVED, t), minute_bpm_sum=band.minute_bpm_sum + v,
                            minute_bpm_n=band.minute_bpm_n + 1)
         else:
-            # The count is the band's daily total; readings come only while the resident moves. A rise
-            # is placed in this minute only if the previous reading is at most STEPS_PLACE_S old: after a
-            # longer silence (out of home, the band off) the steps happened at some unknown time. The
-            # day's total comes from the count itself (metrics.py), not from these placed steps.
-            prev, prev_ts = band.steps_counter, band.steps_ts
-            placed = (v - prev if prev is not None and v >= prev and prev_ts is not None
-                      and fidelity.seconds(t, prev_ts) <= STEPS_PLACE_S else 0.0)
-            band = replace(band, steps_counter=v, steps_ts=t, minute_steps=band.minute_steps + placed,
-                           minute_counter=v)
+            # The count is the band's daily total (it resets at local midnight); readings come only
+            # while the resident moves. The ledger keeps the count; metrics.py takes the day's steps
+            # from it. Steps are not placed in minutes: the band reports too sparsely (docs/backend.md).
+            band = replace(band, steps_counter=v, minute_counter=v)
     r.band = band
 
 

@@ -8,6 +8,8 @@ copied here (docs/mqtt.md, "ml/model/meta.json as an interface"), so the dashboa
   house gap          stale.all_min       (the model's "no data": nothing from any source)
   ambient outage     stale.ambient_min   (the model's "no ambient sensor event ... " warning)
   wristband silent   stale.band_silent_min
+  short history      lookback_min        (the model's "short history" span after a run starts; not in
+                                         meta.json yet: until it is, LOOKBACK_FALLBACK_MIN, see below)
 
 Limits for conditions the model does not judge come from backend/config/baselines.json, learned
 on training days 1-40 by `python -m backend.baselines`:
@@ -40,6 +42,12 @@ META_KEYS = {"version": None,
 # still equal ml.validation.SilenceCheck and ml.service.core.MAX_JUMP.
 SILENCE_FLOOR_MIN = 60.0      # SilenceCheck.limit_min = max(60, margin x longest)
 SEEK_JUMP_S = 6 * 3600.0      # a clock jump ahead longer than this is a seek, not catching up
+# How far the model's inputs look back (ml.features.LOOKBACK_MIN): its estimates carry the "short
+# history" warning for this long after the replay starts or jumps. Read from meta.json `lookback_min`
+# when the model writes that key (requested from the ML owner, docs/mqtt.md); until then this value,
+# which tests/test_limits.py checks against ml.features.LOOKBACK_MIN.
+LOOKBACK_KEY = "lookback_min"
+LOOKBACK_FALLBACK_MIN = 240.0
 
 
 class LimitsError(ValueError):
@@ -60,6 +68,7 @@ class Limits:
     grace_s: float = 3600.0                      # an occurrence's deadline = window end + grace
     estimate_wait_s: float = 7200.0              # judge an occurrence without estimates after this
     room_debounce_s: float = 60.0                # a BLE room counts as entered (or left) after this long
+    model_lookback_s: float = 60.0 * LOOKBACK_FALLBACK_MIN   # the model's short history after a run starts
     model_version: str | None = None
     sources: dict[str, str] = field(default_factory=dict)   # limit -> where it comes from (API, docs)
 
@@ -90,6 +99,7 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
     stale = meta["stale"]
     from backend.twin.routines import from_dicts as routines_from_dicts
     alerts = settings.get("alerts", {})
+    lookback = meta.get(LOOKBACK_KEY)
     return Limits(
         house_gap_s=60.0 * float(stale["all_min"]),
         ambient_outage_s=60.0 * float(stale["ambient_min"]),
@@ -102,6 +112,7 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
         grace_s=float(alerts.get("grace_s", 3600)),
         estimate_wait_s=float(alerts.get("estimate_wait_s", 7200)),
         room_debounce_s=float(settings.get("metrics", {}).get("room_debounce_s", 60)),
+        model_lookback_s=60.0 * float(lookback if lookback is not None else LOOKBACK_FALLBACK_MIN),
         model_version=meta.get("version"),
         sources={
             "house_gap_s": "ml/model/meta.json stale.all_min (the model's 'no data')",
@@ -114,6 +125,9 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
             "routines": f"backend/config/baselines.json, learned on days {baselines['learned_on_days']}",
             "grace_s": "backend/config/settings.yaml", "estimate_wait_s": "backend/config/settings.yaml",
             "room_debounce_s": "backend/config/settings.yaml",
+            "model_lookback_s": (f"ml/model/meta.json {LOOKBACK_KEY}" if lookback is not None else
+                                 f"not in ml/model/meta.json yet: {LOOKBACK_FALLBACK_MIN:.0f} min, "
+                                 "= ml.features.LOOKBACK_MIN (docs/mqtt.md)"),
         })
 
 

@@ -156,6 +156,7 @@ calendar date; the night 20:00-10:00 belongs to the morning's date). The full ta
 
 ```json
 {"user": "user2", "date": "2022-06-14", "coverage": 1.0, "day_minutes": 1440, "recorded_minutes": 1440, "run_id": 21,
+ "short_history_minutes": 0, "short_history": {"minutes": 0, "read_minutes": 0, "lookback_min": 240, "run_start": "2022-06-09T00:00:00Z", "until": "2022-06-09T04:00:00Z", "until_local": "06:00"},
  "metrics": {
    "sleep": {"value": 9.87, "unit": "h", "source": "activity model (SLEEP, status ok)", "provenance": "estimated",
              "unobserved_share": 0.0, "note": "still asleep at 10:00: counted until then", "onset": "00:06", "wake": "10:00", "...": "..."},
@@ -165,8 +166,13 @@ calendar date; the night 20:00-10:00 belongs to the morning's date). The full ta
                           {"routine_id": "user2-eat-3", "status": "confirmed", "confidence": null, "reasons": []}], "...": "..."},
    "time_out_of_home": {"value": 210, "unit": "min", "provenance": "mixed", "unobserved_share": 0.0, "observed_min": 34, "estimated_min": 176,
                         "cross_check": {"source": "activity model (OUT HOME, status ok)", "value": 236, "unit": "min"}, "...": "..."},
-   "...": "night_bathroom_visits, medication, steps, active_minutes, heart_rate"}}
+   "...": "night_bathroom_visits, medication, steps, heart_rate"}}
 ```
+
+`short_history_minutes` is how many recorded minutes of the day fell in the model's short history
+(the run's first `lookback_min`, see the meta.json section below); on the prefill's first day it is
+240 (02:00-06:00), afterwards 0. `short_history.read_minutes` counts the same over everything the
+day's metrics read, its night from 20:00 the evening before included.
 
 A day is replaced only by a recomputation that recorded at least as much of it (`coverage`), so a
 seek into the middle of a day never overwrites a complete one. `value` is `null` when the twin could
@@ -187,6 +193,7 @@ backend's stale limits against `ml.validation.SilenceCheck` and its seek rule ag
 | `stale.all_min` | the house gap |
 | `stale.ambient_min` | the ambient outage |
 | `stale.band_silent_min` | when a wristband counts as silent |
+| `lookback_min` (**requested, not there yet**) | how far the model's inputs look back, so how long after a run starts its estimates have a short history. The backend counts those minutes per day from its own run start instead of parsing the `short history` warning. Until the model writes the key, the backend uses 240 (`ml.features.LOOKBACK_MIN`), and `test_limits.py` checks that the two agree. **Request to the ML owner:** add `"lookback_min": LOOKBACK_MIN` to meta.json when the model is next exported |
 
 How the two services judge the data:
 

@@ -23,10 +23,10 @@ def utc(h, m=0, day=10):
 
 
 def row(minute, activity="WATCH TV", status="ok", room="living_room", prov=OBSERVED, settled=None, band=True,
-        steps=0.0, bpm=70.0, house_gap=False, reading=None, counter=None):
+        bpm=70.0, house_gap=False, reading=None, counter=None):
     return {"minute": minute, "user": "user1", "room": room, "room_provenance": prov, "reading": reading,
             "detection": "detected", "house_gap": int(house_gap), "ambient_outage": 0, "band_alive": int(band),
-            "steps": steps if band else None, "bpm": bpm if band else None, "steps_counter": counter,
+            "bpm": bpm if band else None, "steps_counter": counter,
             "settled_room": settled if settled is not None else room,
             "activity": activity if status == "ok" else "UNKNOWN", "model_activity": activity, "status": status}
 
@@ -187,15 +187,20 @@ def test_a_house_gap_is_unobserved_even_if_the_room_was_away():
 
 # ---- wristband ----
 
-def test_steps_are_the_bands_daily_count_and_active_minutes_the_placed_steps():
-    rows = whole_record(steps=0.0, bpm=60.0)
-    put(rows, utc(7), utc(7, 10), steps=100.0, bpm=90.0)                  # 10 placed minutes of 100 steps
+def test_steps_are_the_bands_daily_count():
+    rows = whole_record(bpm=60.0)
+    put(rows, utc(7), utc(7, 10), bpm=90.0)
     rows[utc(7, 9)]["steps_counter"] = 1000.0
-    rows[utc(15)]["steps_counter"] = 4000.0                               # after a silence: not placed
+    rows[utc(15)]["steps_counter"] = 4000.0
     m = compute(rows)["metrics"]
     assert m["steps"]["value"] == 4000 and m["steps"]["as_of"] == "17:00"
-    assert m["active_minutes"]["value"] == 10 and "3000 steps" in m["active_minutes"]["note"]
     assert m["heart_rate"]["min"] == 60.0 and m["heart_rate"]["max"] == 90.0
+
+
+def test_there_is_no_active_minutes_metric():
+    # dropped in the S3 review: the band reports too sparsely for steps per minute (docs/backend.md)
+    m = compute(whole_record(counter=None))["metrics"]
+    assert "active_minutes" not in m and not hasattr(RULES, "active_steps_per_min")
 
 
 def test_a_reset_during_the_day_adds_the_stretches():
@@ -207,10 +212,10 @@ def test_a_reset_during_the_day_adds_the_stretches():
 
 
 def test_a_day_without_step_readings_is_not_zero_steps():
-    rows = whole_record(steps=0.0)                                        # the band alive (heart rate) only
+    rows = whole_record()                                                 # the band alive (heart rate) only
     m = compute(rows)["metrics"]
     assert m["steps"]["value"] is None and "no step count" in m["steps"]["note"]
-    assert m["active_minutes"]["value"] is None and m["heart_rate"]["value"] == 70.0
+    assert m["heart_rate"]["value"] == 70.0
 
 
 def test_only_the_midnight_reset_is_not_zero_steps():
@@ -300,8 +305,49 @@ def test_old_databases_get_the_new_ledger_column(tmp_path):
 
 
 def test_settings_reach_the_rules():
-    r = M.MetricRules.from_settings({"metrics": {"sleep_min_run_min": 45, "active_steps_per_min": 80}})
-    assert r.sleep_min_run_min == 45 and r.active_steps_per_min == 80.0 and r.night_start_hour == 20
+    r = M.MetricRules.from_settings({"metrics": {"sleep_min_run_min": 45, "sleep_edge_lookback_min": 20}})
+    assert r.sleep_min_run_min == 45 and r.sleep_edge_lookback_min == 20 and r.night_start_hour == 20
+
+
+def test_the_shipped_settings_hold_the_sleep_edge_rule_with_its_reason():
+    from backend.twin.limits import SETTINGS_FILE, settings
+    assert M.MetricRules.from_settings(settings()).sleep_edge_lookback_min == 30
+    text = SETTINGS_FILE.read_text()
+    reason = text[:text.index("sleep_edge_lookback_min:")].rsplit("\n\n", 1)[-1]
+    assert "not computable" in reason and "Why" in reason
+
+
+# ---- short history: the model's first lookback minutes after the run started ----
+
+def test_short_history_counts_the_days_minutes_in_the_models_lookback():
+    rows = whole_record()
+    start = utc(0)                                                        # 02:00 local, as the replay's first day
+    rows = {m: r for m, r in rows.items() if m >= start}
+    out = M.daily("user1", D, list(rows.values()), [], RULES, run_start=start, lookback=timedelta(minutes=240))
+    assert out["short_history_minutes"] == 240
+    assert out["short_history"]["until_local"] == "06:00" and out["short_history"]["lookback_min"] == 240
+
+
+def test_short_history_counts_only_recorded_minutes_and_the_night_separately():
+    rows = whole_record()
+    start = utc(20, day=9)                                                # 22:00 local the evening before
+    out = M.daily("user1", D, list(rows.values()), [], RULES, run_start=start, lookback=timedelta(minutes=240))
+    assert out["short_history"]["read_minutes"] == 240                    # 22:00-02:00 local, all read
+    assert out["short_history_minutes"] == 120                            # 00:00-02:00 belong to the day
+    del rows[utc(22, 30, day=9)]
+    out = M.daily("user1", D, list(rows.values()), [], RULES, run_start=start, lookback=timedelta(minutes=240))
+    assert out["short_history_minutes"] == 119
+
+
+def test_a_run_that_started_days_before_has_no_short_history_minutes():
+    out = M.daily("user1", D, list(whole_record().values()), [], RULES, run_start=utc(0, day=7),
+                  lookback=timedelta(minutes=240))
+    assert out["short_history_minutes"] == 0
+
+
+def test_without_a_run_start_short_history_is_unknown_not_zero():
+    out = compute(whole_record())
+    assert out["short_history_minutes"] is None and out["short_history"] is None
 
 
 def test_only_this_runs_routine_windows_reach_the_day(tmp_path):

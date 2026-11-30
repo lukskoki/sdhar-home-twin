@@ -16,7 +16,14 @@ Every metric is {value | None, unit, source, provenance, unobserved_share, note,
 Sources (D7): sleep, meals and doses from the model (status ok only, never `model_activity` under
 UNKNOWN); time out of home from BLE (away = observed, the hall rule's likely out = estimated), with
 the model's OUT HOME as a cross-check; night bathroom visits from the debounced BLE room inside the
-model's sleep span; steps, active minutes and heart rate from the wristband.
+model's sleep span; steps and heart rate from the wristband. There is no "active minutes" metric:
+the band sends a step count only now and then (median about 17 steps per reading), so steps per
+minute would measure how often it reports, not how active the resident is (docs/backend.md).
+
+Each day also records how many of the minutes its metrics read fall in the model's short history:
+the first `lookback` minutes of the run, when some of the model's inputs (which look back that far)
+are still incomplete. It comes from the twin's own run start and the model's lookback from
+ml/model/meta.json, never from the model's warning sentences.
 
 Nothing here reads the dataset's labels: validation (S5) runs these same functions on a ledger built
 from labels.
@@ -45,7 +52,6 @@ class MetricRules:
     meal_min_minutes: int = 5
     meds_merge_gap_min: int = 5
     meds_min_minutes: int = 1
-    active_steps_per_min: float = 60
 
     @classmethod
     def from_settings(cls, settings: dict) -> "MetricRules":
@@ -251,8 +257,8 @@ def daily_steps(rows: dict, day: list[datetime]) -> tuple[float | None, datetime
     return (None, None) if top is None or total + top == 0 else (total + top, last)
 
 
-def wristband(rows: dict, day: list[datetime], rules: MetricRules) -> dict:
-    """Steps, active minutes and heart rate. Unobserved: the band silent while the resident is not
+def wristband(rows: dict, day: list[datetime]) -> dict:
+    """Steps and heart rate. Unobserved: the band silent while the resident is not
     known to be out. Minutes out of home without band data are left out of the span (noted)."""
     alive, unobs, out_silent = [], 0, 0
     for m in day:
@@ -267,22 +273,15 @@ def wristband(rows: dict, day: list[datetime], rules: MetricRules) -> dict:
     src = "wristband"
     note_out = f"{out_silent} min out of home without wristband data are not counted" if out_silent else None
     steps, last = daily_steps(rows, day)
-    placed = [r["steps"] for r in alive if r.get("steps") is not None]
     bpm = [r["bpm"] for r in alive if r.get("bpm") is not None]
     if steps is None:
         steps_m = metric(None, "steps", "wristband (its daily count)", OBSERVED, unobs, total,
                          "not computable: no step count from the wristband this day (at most its midnight reset)")
-        active = metric(None, "min", src, OBSERVED, unobs, total, "not computable: no step count this day")
     else:
         steps_m = metric(round(steps), "steps", "wristband (its daily count)", OBSERVED, unobs, total,
                          f"the band's count at {hhmm(last)}, its last reading of the day", as_of=hhmm(last))
-        unplaced = max(0, round(steps - sum(placed)))
-        active = metric(sum(s >= rules.active_steps_per_min for s in placed), "min", src, OBSERVED, unobs, total,
-                        f"{unplaced} steps came after a silence and could not be placed in a minute" if unplaced else None,
-                        rule=f">= {rules.active_steps_per_min:g} steps in the minute")
     return {
         "steps": steps_m,
-        "active_minutes": active,
         "heart_rate": metric(round(mean(bpm), 1) if bpm else None, "bpm", src, OBSERVED, unobs, total,
                              note_out if bpm else "no heart-rate reading",
                              min=round(min(bpm), 1) if bpm else None, max=round(max(bpm), 1) if bpm else None),
@@ -304,9 +303,26 @@ def routine_outcomes(occurrences: list[dict], activity: str) -> list[dict]:
     return out
 
 
-def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), rules: MetricRules = MetricRules()) -> dict:
+def short_history(rows: dict, d: date, rules: MetricRules, run_start: datetime | None,
+                  lookback: timedelta | None) -> dict | None:
+    """How many recorded minutes of the day, and of all the minutes its metrics read (its night from
+    the evening before included), fall in the model's short history: [run start, run start + lookback)."""
+    if run_start is None or lookback is None:
+        return None
+    end = run_start + lookback
+    d0, d1 = day_span(d)
+    in_span = [m for m in rows if run_start <= m < end]
+    return {"minutes": sum(d0 <= m < d1 for m in in_span), "read_minutes": len(in_span),
+            "lookback_min": round(lookback.total_seconds() / 60), "run_start": iso(run_start),
+            "until": iso(end), "until_local": hhmm(end)}
+
+
+def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), rules: MetricRules = MetricRules(),
+          run_start: datetime | None = None, lookback: timedelta | None = None) -> dict:
     """One resident's metrics for local date d, from ledger rows of one run covering rows_span(d)
-    (rows outside it are ignored). Each row: minute (datetime, UTC), the ledger's columns."""
+    (rows outside it are ignored). Each row: minute (datetime, UTC), the ledger's columns. With the
+    run's start and the model's lookback, the row also says how many minutes fell in the model's
+    short history (short_history_minutes; None without them)."""
     lo, hi = rows_span(d, rules)
     rows = {r["minute"]: r for r in ledger if r.get("user", user) == user and lo <= r["minute"] < hi}
     d0, d1 = day_span(d)
@@ -319,10 +335,12 @@ def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), 
     meds = episodes(rows, day, "TAKE MEDS", rules.meds_merge_gap_min, rules.meds_min_minutes, "doses",
                     "activity model (TAKE MEDS, status ok)")
     meds["routines"] = routine_outcomes(list(occurrences), "TAKE MEDS")
+    short = short_history(rows, d, rules, run_start, lookback)
     return {
         "user": user, "date": d.isoformat(), "coverage": share(recorded, len(day)),
         "day_minutes": len(day), "recorded_minutes": recorded,
+        "short_history_minutes": None if short is None else short["minutes"], "short_history": short,
         "metrics": {"sleep": sleep_m, "night_bathroom_visits": bathroom_visits(rows, sleep_span),
                     "meals": meals, "medication": meds, "time_out_of_home": time_out(rows, day),
-                    **wristband(rows, day, rules)},
+                    **wristband(rows, day)},
     }

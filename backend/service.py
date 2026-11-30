@@ -104,7 +104,8 @@ class TwinService:
             d0, d1 = metrics.day_span(d)
             for user in h.residents:
                 row = metrics.daily(user, d, self.store.ledger(h.run_id, user, lo, hi),
-                                    self.store.occurrences(h.run_id, user, d0, d1), self.rules)
+                                    self.store.occurrences(h.run_id, user, d0, d1), self.rules,
+                                    run_start=h.run_start, lookback=timedelta(seconds=self.limits.model_lookback_s))
                 row["run_id"] = h.run_id
                 self.live[(user, row["date"])] = row
                 if self.store.put_daily(row, h.run_id, h.now):

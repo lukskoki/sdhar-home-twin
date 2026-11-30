@@ -224,19 +224,18 @@ def test_stale_flags_are_cleared_when_an_outage_opens(empty, limits):
 
 # ---- wristband and the minute ledger ----
 
-def test_steps_are_placed_only_after_a_recent_reading(empty):
-    # 100 -> 130 within a minute: 30 placed; the reset to 20 places nothing; the newest count is kept
+def test_the_ledger_keeps_the_minutes_newest_step_count(empty):
+    # 100, 130, then the band's reset to 20 in the same minute: the minute records 20
     s, _ = run(started(empty), [steps(at(0.1), "user1", 100), steps(at(0.2), "user1", 130),
                                 steps(at(0.3), "user1", 20), clock(at(1))])
     row = [r for r in s.outputs.closed_minutes if r.user == "user1"][0]
-    assert row.steps == 30 and row.steps_counter == 20
+    assert row.steps_counter == 20 and not hasattr(row, "steps")
 
 
-def test_a_rise_after_a_long_silence_is_not_placed_in_a_minute(empty):
-    s, outs = run(started(empty), [steps(at(0.1), "user1", 100), bpm(at(9.5), "user1", 70),
-                                   steps(at(10.1), "user1", 900), clock(at(11))])
-    row = [r for r in s.outputs.closed_minutes if r.user == "user1"][-1]
-    assert row.steps == 0 and row.steps_counter == 900
+def test_a_minute_without_a_step_reading_records_no_count(empty):
+    s, outs = run(started(empty), [steps(at(0.1), "user1", 100), clock(at(3))])
+    rows = [r for o in outs for r in o.closed_minutes if r.user == "user1"]
+    assert [r.steps_counter for r in rows] == [100, None, None]
 
 
 def test_every_minute_closes_one_ledger_row_per_resident(empty):
@@ -249,8 +248,8 @@ def test_every_minute_closes_one_ledger_row_per_resident(empty):
     assert [r for r in rows if r.user == "user2"][0].detection == NEVER_SEEN
 
 
-def test_a_silent_band_gives_no_steps_not_zero(empty, limits):
+def test_a_silent_band_gives_no_heart_rate_not_zero(empty, limits):
     lim_min = limits.band_silent_s / 60
     s, outs = run(started(empty), [bpm(at(0.5), "user1", 60), clock(at(lim_min + 2))])
     last = [r for o in outs for r in o.closed_minutes if r.user == "user1"][-1]
-    assert not last.band_alive and last.steps is None
+    assert not last.band_alive and last.bpm is None

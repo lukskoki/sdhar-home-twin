@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS runs (
 CREATE TABLE IF NOT EXISTS ledger (
   run_id INTEGER NOT NULL, user TEXT NOT NULL, minute TEXT NOT NULL,
   room TEXT, room_provenance TEXT, detection TEXT, reading TEXT,
-  house_gap INTEGER, ambient_outage INTEGER, band_alive INTEGER, steps REAL, bpm REAL,
+  house_gap INTEGER, ambient_outage INTEGER, band_alive INTEGER, bpm REAL,
   activity TEXT, model_activity TEXT, confidence REAL, grp TEXT, status TEXT, warnings TEXT,
   PRIMARY KEY (run_id, user, minute));
 CREATE INDEX IF NOT EXISTS ledger_minute ON ledger (user, minute);
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS truth (
 """
 
 OBS_COLS = ["room", "room_provenance", "detection", "reading", "house_gap", "ambient_outage", "band_alive",
-            "steps", "bpm", "settled_room", "steps_counter"]
+            "bpm", "settled_room", "steps_counter"]
 # columns added after a database could already exist (the volume twin-data keeps it): added on open
 MIGRATIONS = {"ledger": {"settled_room": "TEXT", "steps_counter": "REAL"}}
 EST_COLS = ["activity", "model_activity", "confidence", "grp", "status", "warnings"]
@@ -123,7 +123,7 @@ class Store:
         if o.closed_minutes:
             c.executemany(LEDGER_OBS, [(r.run_id, r.user, iso(r.minute), r.room, r.room_provenance, r.detection,
                                         r.reading, int(r.house_gap), int(r.ambient_outage), int(r.band_alive),
-                                        r.steps, r.bpm, r.settled_room, r.steps_counter) for r in o.closed_minutes])
+                                        r.bpm, r.settled_room, r.steps_counter) for r in o.closed_minutes])
         if o.estimates:
             c.executemany(LEDGER_EST, [(run, u, iso(e.minute), e.activity, e.model_activity, e.confidence, e.group,
                                         e.status, json.dumps(list(e.warnings))) for u, e in o.estimates])

@@ -91,6 +91,8 @@ def test_metrics_are_stored_per_local_day_and_served(service):
     assert day["metrics"]["meals"]["value"] == 0 and day["metrics"]["meals"]["note"].startswith("at least")
     assert [r["date"] for r in body["live"]] == ["2022-06-10"]
     assert service.metrics_version >= 1
+    # every recorded minute is in the model's short history: the run started 3 minutes ago
+    assert day["short_history_minutes"] == 3 and day["short_history"]["lookback_min"] == 240
 
 
 def test_metrics_without_labels_are_the_same(service, tmp_path, limits):

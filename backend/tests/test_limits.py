@@ -46,3 +46,15 @@ def test_seek_rule_equals_the_model_services(limits):
 def test_the_shipped_baselines_load():
     lim = L.load()
     assert lim.not_detected_s > 0 and set(lim.sleep_cap_s) == {"user1", "user2"}
+
+
+def test_the_models_lookback_comes_from_meta_when_it_has_the_key(meta):
+    assert L.from_dicts({**meta, L.LOOKBACK_KEY: 180}, BASELINES).model_lookback_s == 180 * 60
+    assert "meta.json" in L.from_dicts({**meta, L.LOOKBACK_KEY: 180}, BASELINES).sources["model_lookback_s"]
+
+
+def test_without_the_key_the_lookback_falls_back_to_the_models_constant(meta):
+    lim = L.from_dicts({k: v for k, v in meta.items() if k != L.LOOKBACK_KEY}, BASELINES)
+    assert lim.model_lookback_s == L.LOOKBACK_FALLBACK_MIN * 60 and "not in" in lim.sources["model_lookback_s"]
+    features = pytest.importorskip("ml.features")
+    assert features.LOOKBACK_MIN == L.LOOKBACK_FALLBACK_MIN

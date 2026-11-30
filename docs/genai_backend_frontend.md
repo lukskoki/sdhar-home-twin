@@ -232,4 +232,48 @@ debounce; source and provenance shown everywhere).
 | Steps against the raw counter | Claude | after the fix, the stored steps equal the counter's daily maximum (pandas on the replay's events, Madrid dates) for all 30 complete resident-days; 0 mismatches |
 | **Found a second bug:** routine outcomes of older runs | Claude | the meal row listed windows of earlier runs, including user1's breakfast from before it was unmonitored. Fixed: only the run's own windows (test added) |
 | The panel rendered from the stored days | Claude | the browser extension was not connected, so app.js ran under macOS's JavaScript engine with a stub page and the real /api/metrics. The tables, notes ("at least", "not computable: ..."), provenance badges, the unobserved bars and the day picker render. Not checked: the layout in a real browser |
-| The panel in a browser, and choices 1-7 | Alex | to do |
+| Choices 1-7 | Alex | reviewed: see "S3 review" below |
+| The panel in a browser | Alex | to do |
+
+## Session 1, continued: 30 Nov 2026, S3 review
+
+### What Alex decided
+1. **Active minutes dropped.** The band reports sparsely (median about 17 steps per reading), so a
+   per-minute threshold measures how often it reports, not activity. The daily step count stays. The
+   reason goes into docs/backend.md and the report-alignment/limitations list.
+2. **Sleep onset and wake-up must be confirmed within 30 min: accepted.** The 30 min must be in the
+   config with its reason.
+3. **Short history: computed, not parsed.** From the twin's own run start and the model's lookback,
+   read from `ml/model/meta.json` if the key exists; otherwise 240 min, documented in the meta.json
+   interface section, and the ML owner is asked to add the key. Each daily row stores how many
+   minutes fell in that span.
+
+### What Claude did
+- Removed the active-minutes metric, its setting and its panel row, and with it the per-minute
+  placement of steps in the transition and the ledger's `steps` column, which only existed for it
+  (an existing database keeps the old column unused). The ledger keeps each minute's step count.
+- docs/backend.md: the reason under "No active minutes"; docs/report_alignment.md: row 16 (a
+  limitation for the report, a proposal like the other rows).
+- settings.yaml: the reason for `sleep_edge_lookback_min: 30` written out (what goes wrong without
+  it, why 30); a test checks the shipped value and that the reason is there.
+- `limits.model_lookback_s`: meta.json `lookback_min` if present, else 240 min, with its source in
+  `/api/limits`. meta.json has no such key today, so the fallback is in use. A test checks the
+  fallback equals `ml.features.LOOKBACK_MIN`, and another that the key wins when present.
+- Daily rows: `short_history_minutes` (recorded minutes of the day in [run start, run start +
+  lookback)) and `short_history` (the same over all minutes the day's metrics read, the night
+  before included, plus the span). The panel shows them next to the run number.
+- docs/mqtt.md: `lookback_min` in the meta.json interface table, marked "requested, not there yet",
+  with the request to the ML owner.
+
+### For Alex to do
+- Ask the ML owner to add `"lookback_min": LOOKBACK_MIN` to `ml/model/meta.json` (ml/train or
+  wherever meta.json is written). Nothing in the backend changes when they do.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 132 passed, 1 skipped (the active-minutes and step-placement tests replaced; short history, lookback and settings tests added) |
+| The alert rules' version | Claude | unchanged (`afde6e4ed388`): none of these files is in its hash |
+| `docker compose run --rm prefill` again, on the rebuilt backend | Claude | 377 s, 15 dates at >= 90 % (9-23 June). The first day has `short_history_minutes` 240 (02:00-06:00 Madrid, the run's first 240 min), every later day 0; no day has `active_minutes`; `/api/limits` gives the 240 min fallback with its source |
+
+

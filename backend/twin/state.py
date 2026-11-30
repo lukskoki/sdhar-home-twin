@@ -95,8 +95,6 @@ class Band:
     last_ts: datetime | None = None
     bpm: Value = Value()
     steps_counter: float | None = None   # the band's daily count (it resets at local midnight)
-    steps_ts: datetime | None = None     # when that count arrived
-    minute_steps: float = 0.0            # steps placed in this minute (see transition.apply_band)
     minute_counter: float | None = None  # the newest count that arrived in this minute
     minute_bpm_sum: float = 0.0
     minute_bpm_n: int = 0
@@ -116,7 +114,6 @@ class LedgerRow:
     house_gap: bool
     ambient_outage: bool
     band_alive: bool
-    steps: float | None              # steps placed in this minute (None: band silent)
     bpm: float | None
     steps_counter: float | None = None   # the band's daily count, if a reading arrived in this minute
     settled_room: str | None = None  # the BLE room debounced (limits.room_debounce_s), for visit counts

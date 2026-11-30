@@ -43,8 +43,13 @@ metrics:
   sleep_merge_gap_min: 10
   # A run counts as night sleep from this many SLEEP minutes on (filters a doze on the sofa).
   sleep_min_run_min: 30
-  # Onset and final wake-up count as observed only if the model gave a sure estimate (status ok) within
-  # this many minutes before onset / after wake-up. Otherwise the night is "not computable", never 0.
+  # Onset and final wake-up count as observed only if the model gave a sure estimate (status ok) of
+  # something other than SLEEP within this many minutes before onset / after wake-up. Otherwise the
+  # night is "not computable", never 0. Why: without it, a recording that starts (or a stretch of
+  # unsure estimates that ends) while the resident is asleep would report them falling asleep at that
+  # moment, e.g. 00:00 after a seek. 30 min is short enough that a real onset after a sure evening
+  # activity (watching TV, using the bathroom) is still found, and long enough to bridge the model's
+  # brief unsure minutes around the transition.
   sleep_edge_lookback_min: 30
   # Meals: EAT minutes (status ok), merged across up to 15 minutes of something else; an episode needs
   # 5 EAT minutes, the alerts' seen rule.
@@ -53,8 +58,6 @@ metrics:
   # Doses: TAKE MEDS minutes, merged across up to 5 minutes; one minute is a dose (the seen rule).
   meds_merge_gap_min: 5
   meds_min_minutes: 1
-  # An active minute: at least 60 steps in it (about one a second, a slow walk).
-  active_steps_per_min: 60
   # How often (simulated minutes) the service recomputes the days it is recording.
   refresh_every_min: 30
 
