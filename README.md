@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 1 of 5) |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 2 of 5) |
 
 ## Quick start
 
@@ -38,6 +38,7 @@ seconds.
 | try the model's HTTP API | open http://localhost:8010/docs |
 | watch the estimates arrive | `docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'` |
 | watch everything on the broker | `docker compose exec broker mosquitto_sub -v -t 'home/#'` |
+| watch the twin's output (state, health, alerts) | `docker compose exec broker mosquitto_sub -v -t 'home/twin/#'` |
 | jump to day 53 | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"seek","day":53}'` |
 | play faster | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"speed","value":600}'` |
 | check that the replay and the model work | `docker compose run --rm smoke` (about 30 s, ends with `2880 of 2880`) |
@@ -80,6 +81,8 @@ UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
 | `home/residents/{user}/bpm`, `home/residents/{user}/steps` | replay | no | wristband readings |
 | `home/residents/{user}/true_activity` | replay | yes | the dataset's label, for validation only |
 | `home/residents/{user}/activity` | ml | yes | the model's estimate |
+| `home/twin/residents/{user}/state`, `home/twin/health` | backend | yes | what the twin knows about each resident, data quality |
+| `home/twin/alerts`, `home/twin/alerts/active` | backend | no, yes | alert events, the active alerts |
 
 Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
 are in [docs/mqtt.md](docs/mqtt.md).

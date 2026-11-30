@@ -6,8 +6,8 @@ dashboard and a REST/WebSocket API on port 8020. It is the `backend` service of
 [docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the dashboard
 in [frontend/](../frontend).
 
-Status: slice S1 of 5. S1 covers the state, data quality and the "now" tiles. Coming next: S2 alerts and the
-`home/twin/...` MQTT contract, S3 daily care metrics and prefill, S4 trends, S5 validation.
+Status: slices S1-S2 of 5 are done: the state, data quality, the "now" tiles, alerts and the
+`home/twin/...` MQTT contract. Coming next: S3 daily care metrics and prefill, S4 trends, S5 validation.
 
 ## Start and look
 
@@ -22,6 +22,7 @@ curl localhost:8020/api/state       # the same state as JSON; API docs at http:/
 | `GET /api/state` | residents (BLE room with provenance, "not detected" and its reading, the model's estimate, the wristband), data quality (open causes, stale sensors, every sensor) |
 | `GET /api/status` | messages read, bad messages, labels seen, broker connection, the database |
 | `GET /api/limits` | every limit the rules use, and where it comes from |
+| `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second) |
 
 ## What the twin knows
@@ -32,8 +33,8 @@ twin can't vouch for it; the last observed value is kept for display only).
 
 | Part | What | Rule |
 | --- | --- | --- |
-| resident room | the BLE room, `away` included (observed) | a BLE row sets it |
-| not detected | no BLE row for 1000 s (learned on days 1-40) | the hall rule: after the hallway or `away` → *likely out* (location `away`, estimated); else *last seen inside* (unknown), which becomes *BLE lost* after the resident's longest training sleep |
+| resident room | the BLE room, `away` included (observed: "away · BLE") | a BLE row sets it |
+| not detected | no BLE row for 1000 s (learned on days 1-40) | the hall rule: after the hallway or `away` → *likely out* (location `likely_out`, estimated: "likely out · last seen hallway"; never "away"); else *last seen inside* (unknown), which becomes *BLE lost* after the resident's longest training sleep |
 | activity | the model's estimate per minute, stored as estimated (status ok) or unknown | never observed; a retained estimate from before the run, or one older than the current one, does not replace it |
 | sensors | last value (door, motion and vibration as their state text), last seen | stale when silent for its limit |
 | house gap | nothing from any source for 30 min (the model's "no data") | estimates become unknown, sensor values unknown |
@@ -51,6 +52,60 @@ with or without the labels.
 Every limit, and how the backend's conditions compare with the model's, is in
 [mqtt.md](mqtt.md#mlmodelmetajson-as-an-interface).
 
+## Alerts
+
+Alerts are for a person to act on; the twin never acts itself. Each one has a confidence (normal or
+low, with reasons) and holds itself back when the twin could not observe. The full list of kinds and
+the MQTT payload are in [mqtt.md](mqtt.md#the-twins-topics).
+
+**Meals and medication.** `python -m backend.baselines` learns the usual windows from the labels of days
+1-40, with the old shadow's rules (D1). The rules: start times on a 60-minute circular histogram in local
+time; clusters split at empty bins; the first start per day; support = days with an occurrence /
+evaluable days; window = P10-P90. A routine is monitored only with at least 50 % support. Six are
+monitored, the same six as in the old shadow:
+
+| Routine | Window (Madrid) | Support |
+|---|---|---|
+| user1 breakfast | 05:56-05:59 | 64 % |
+| user1 lunch | 14:56-15:27 | 72 % |
+| user1 dinner | 21:26-22:42 | 82 % |
+| user2 breakfast | 08:08-11:53 | 80 % |
+| user2 dinner | 21:28-22:35 | 64 % |
+| user2 evening medication | 22:51-01:42 | 77 % |
+
+user1 takes medication at irregular times (no cluster reaches 50 %), so the twin does not watch it.
+
+For each day's window (start → window end + 60 min) the twin counts the minutes the model *shows*
+the activity with status ok (`activity`, never `model_activity` under UNKNOWN). It needs 5 for a meal
+and 1 for a dose. The outcomes:
+
+- **Seen:** at least that many minutes.
+- **Suppressed:** some stretch the twin could not observe lasted that long. That means a house gap, an
+  ambient outage, the resident likely out, BLE lost, the location unknown, or no estimate from the
+  model at all.
+- **Raised:** otherwise. The confidence is low if a shorter unobserved stretch, minutes the model was
+  unsure about, "last seen inside", or a stale sensor in a room the resident was in touched the window.
+
+A raised alert resolves if the activity is seen later, up to the midpoint to the next window of the
+same kind. Otherwise it stays active until the next day's window opens, then expires.
+
+Two choices differ from the old shadow, both found on the replay days:
+
+- **The model's unsure minutes lower the confidence but never suppress.** Counted as unobserved, a
+  single unsure minute in a 3-hour window suppressed the medication notice. The twin did observe those
+  minutes; the model only could not classify them.
+- **A window is judged when the model's estimates have caught up with its deadline**, not one clock
+  tick after it. At 3600× one clock message moves 30 minutes, before the model has sent those minutes.
+  Without estimates for 2 h after the deadline, the missing minutes count as unobserved.
+
+On days 48-52 at 3600×: 12 windows seen, 17 suppressed (all but one by the resident being out, which
+the labels confirm, or by user1's day without BLE), and 2 raised. user1 slept through breakfast on
+11 June, and the model missed user2's labelled dose on 13 June (raised as a low-confidence notice).
+
+**Data alerts.** These are no data from the home, ambient sensors silent, a stale sensor, and a resident
+not detected for longer than their longest training sleep. Each resolves when its gap ends. A stale
+sensor's alert is "explained by" a house gap or ambient outage that starts later.
+
 ## History (SQLite, volume `twin-data`)
 
 | Table | Rows |
@@ -58,6 +113,8 @@ Every limit, and how the backend's conditions compare with the model's, is in
 | `runs` | one per run: simulated start, wall-clock start, last simulated time |
 | `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, steps, heart rate) and the model's estimate for that minute |
 | `health` | every gap: house gap, ambient outage, not detected, stale sensor (start, detected, end) |
+| `alerts` | every alert with its status (active, resolved, expired, closed) and resolution |
+| `occurrences` | every judged routine window: seen, suppressed or raised, with its reasons |
 | `truth` | the dataset's labels, for validation only |
 
 The ledger is what the daily care metrics (S3) will be computed from.

@@ -29,6 +29,10 @@ values are `null`.
 | `home/residents/{user}/steps` | replay | no | `{"ts": "...Z", "user": "user1", "value": 5210.0}` (count since the band's reset) |
 | `home/residents/{user}/true_activity` | replay | yes | `{"ts": "...Z", "user": "user2", "activity": "EAT"}`, when the labelled activity changes (`null` = not labelled) |
 | `home/residents/{user}/activity` | ml, every simulated minute | yes | the estimate, see [below](#the-estimate) |
+| `home/twin/residents/{user}/state` | backend, every simulated minute (at most twice a real second) | yes | what the twin knows about a resident, see [The twin's topics](#the-twins-topics) |
+| `home/twin/health` | backend, every simulated minute and when a gap opens or ends | yes | data quality: open causes, stale sensors, observability, every sensor |
+| `home/twin/alerts` | backend, per alert raised, resolved, expired or closed | no | one alert event |
+| `home/twin/alerts/active` | backend, when the active alerts change | yes | `{"ts", "run_id", "alerts": [...]}` |
 
 Residents: `user1`, `user2`. Rooms: `bathroom`, `bedroom`, `hallway`, `kitchen`, `living_room`,
 `study`, and `away` for a BLE location (not home).
@@ -89,6 +93,62 @@ MEDITATE, OUT HOME, PET, READ, RELAX, SHOWER, SLEEP, TAKE MEDS, WATCH TV, WORK, 
   in 87% of the labelled minutes (macro-F1 0.58; the dataset authors' own model: 72.5%). 5% of
   them fall below the confidence threshold and come out `UNKNOWN`, and 90% of the rest are right.
   `no data` comes from gaps in the recording itself. See [ml/reports/run_report.md](../ml/reports/run_report.md).
+
+## The twin's topics
+
+The backend's output for other systems (a care platform, another twin): the same content as the
+dashboard, machine-readable. Every payload has `ts` (the simulated time it describes) and `run_id`
+(a new run starts at every seek and at the loop back to the first day; anything of an older run is
+stale). Every value with a source carries its `provenance`: `observed`, `estimated` or `unknown`.
+
+`home/twin/residents/{user}/state`, retained:
+
+```json
+{"ts": "2022-06-11T06:14:00.851497Z", "run_id": 8, "user": "user1",
+ "location": {"value": "bedroom", "provenance": "observed", "ts": "2022-06-11T06:13:57.476866Z"},
+ "location_label": "bedroom · BLE", "last_known_room": {"value": "bedroom", "provenance": "observed", "ts": "..."},
+ "detection": "detected", "not_detected": null, "last_observed": "...", "since_last_observation_s": 3.4,
+ "estimate": {"minute": "...", "activity": "SLEEP", "model_activity": "SLEEP", "confidence": 0.99, "group": "SLEEP",
+              "top3": [["SLEEP", 0.99], ...], "status": "ok", "warnings": [], "model_version": "...",
+              "provenance": "estimated", "reason": null},
+ "last_known_estimate": null, "band": {"bpm": {"value": 61.0, "provenance": "observed", "ts": "..."}, "last_ts": "...", "alive": true},
+ "observability": {"state": "observed", "why": "BLE places them"}}
+```
+
+| Field | Meaning |
+|---|---|
+| `location.value` | a room or `away` (provenance `observed`: what BLE reports); `likely_out` (`estimated`: no BLE fix since the resident was last seen in the hallway or away, the hall rule); `null` (`unknown`) |
+| `location_label` | the same in words: `"away · BLE"`, `"likely out · last seen hallway"`, `"unknown · last seen bedroom"`. BLE's own "away" and the hall rule's inference never share a word |
+| `detection` | `detected`, `not_detected` (no BLE row for 1000 s) or `never_seen` (no BLE row since the run started) |
+| `not_detected.reading` | `likely_out`, `last_seen_inside` or `ble_lost` (inside for longer than the resident's longest training sleep) |
+| `estimate` | the model's newest estimate, `provenance` `estimated` when its status is ok, else `unknown` with the `reason`; never `observed` |
+| `observability.state` | can the twin see the resident now: `observed`, `estimated` (likely out) or `unknown` |
+
+`home/twin/alerts`, one message per event (`event`: `raised`, `resolved`, `expired`, `closed`):
+
+```json
+{"ts": "2022-06-11T05:02:24.026711Z", "run_id": 8, "event": "raised", "id": "user1-eat-1@2022-06-11",
+ "kind": "meal_not_confirmed", "level": "alert", "severity": "warning", "title": "Meal not confirmed",
+ "text": "user1: the model showed eating for 0 of the 5 minutes needed in the usual window 05:56-05:59 (checked until 06:59).",
+ "confidence": "normal", "reasons": [], "user": "user1", "sensor": null, "activity": "EAT",
+ "since": "2022-06-11T03:56:18.000000Z", "deadline": "2022-06-11T04:59:18.000000Z", "raised_at": "...",
+ "status": "active", "resolved_at": null, "resolution": null}
+```
+
+| `kind` | When | `severity` |
+|---|---|---|
+| `meal_not_confirmed` | the model showed fewer than 5 EAT minutes in a learned meal window, and the twin could observe the resident | warning |
+| `medication_not_confirmed` | `level` `notice`: no TAKE MEDS minute in the learned window. "Dose not confirmed", never "missed dose" | warning |
+| `not_detected_long` | not detected, last seen inside, for longer than the resident's longest training sleep (not during a house gap) | serious |
+| `sensor_stale` | one sensor silent for longer than its limit | warning |
+| `ambient_outage` | no ambient sensor reports while BLE or a wristband still do | serious |
+| `house_gap` | nothing from the home | critical |
+
+`confidence` is `normal` or `low`, with `reasons` (a short unobserved stretch, the model unsure for some
+minutes, the resident not detected but last seen inside, a stale sensor in a room they were in). There
+is no score, so nothing can be read as a probability. An alert the twin could not have observed is never
+raised. A routine alert resolves when the activity is seen later, and otherwise expires when the next
+day's window opens. A data alert resolves when its gap ends. A seek or loop closes every alert.
 
 ## ml/model/meta.json as an interface
 

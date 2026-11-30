@@ -51,3 +51,41 @@ decided, and what was checked. One section per session, newest last.
 | docker compose with replay, ml and backend; state at 600× | Claude | user1 "away (estimated)" by the hall rule while the model says OUT HOME 0.99; user2 observed in the bedroom, model says SLEEP |
 | The dashboard renders, WebSocket pushes live | Claude | found and fixed: plain uvicorn had no WebSocket library |
 | The plan, the decisions, the deviation above | Alex | to do |
+
+## Session 1, continued: 30 Nov 2026, slice S2
+
+### What Alex decided
+- The ambient-outage limit from meta.json (D2) is accepted as logged.
+- BLE "away" and the hall rule's inference must never both read "away": "away · BLE" (observed) vs
+  "likely out · last seen hallway" (estimated), with a test for each case.
+- Remove the scratch compose override (it was in Claude's scratchpad, never in the repository or a
+  commit; checked with `git log --all --name-only`). Alex stopped the old broker, so the stack runs
+  from the plain docker-compose.yml again.
+
+### What Claude did
+- The hall rule's inference got its own location value (`likely_out`), and the state carries a
+  `location_label` that the tiles and the MQTT topics use. Four tests cover the wording cases.
+- S2: the routine windows in `backend.baselines` (ported clustering, local time), the alert engine
+  (`backend/twin/alerts.py`, ported occurrence life cycle plus data alerts), the alert and occurrence
+  tables, the `home/twin/...` MQTT contract (`backend/publish.py`, docs/mqtt.md), `GET /api/alerts`,
+  and the alerts panel. 24 new tests.
+
+### Choices Claude made in S2 (for Alex to review)
+| Choice | Why |
+|---|---|
+| A window is judged when the model's estimates have reached its deadline, not one clock tick after it (wait at most `estimate_wait_s` = 2 h) | At 3600× one clock message moves time 30 minutes before the model has sent those minutes; judging on time alone would raise alerts for meals the model was about to report |
+| Minutes the model is unsure about lower the confidence, never suppress; minutes with no estimate at all count as unobserved | First built as "unobserved": on days 48-52 a single unsure minute suppressed the 3-hour medication window, so a notice could almost never fire (it suppressed a night with a labelled dose) |
+| A raised routine alert stays active until the same routine's next window opens, then expires (kept in the history) | First built to expire at the seen-later horizon: the breakfast alert of 11 June then lived 50 simulated minutes, too short for a carer to see |
+| An ambient outage also counts as unobserved time for a window | The kitchen and dining sensors that show a meal are silent, so the model is blind |
+| A not-detected-long alert is not raised during a house gap | The house gap explains the BLE silence (root cause) |
+| The publisher sends the per-minute topics at most twice a real second | At 3600x, sending every simulated minute would flood the broker |
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 80 passed (1 skipped without the dataset) |
+| Days 48-52 at 3600×: every judged window against the labels | Claude | 12 seen, 17 suppressed (resident out per the labels, or user1's day without BLE), 2 raised, both right per the labels: user1 slept through breakfast on 11 June; the model missed user2's dose on 13 June (low-confidence notice) |
+| `mosquitto_sub -t 'home/twin/#'` | Claude | resident state, health and the active alerts arrive, retained |
+| Dashboard with the breakfast alert of 11 June | Claude | renders; live over the WebSocket |
+| The ML service's warning "wristband silent for inf min" after a seek | Claude | shown verbatim as designed; the "inf" is the ML service's text, reported to its owner, not changed here |
+| The S2 choices above | Alex | to do |
