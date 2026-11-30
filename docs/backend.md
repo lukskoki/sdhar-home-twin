@@ -61,17 +61,26 @@ the MQTT payload are in [mqtt.md](mqtt.md#the-twins-topics).
 **Meals and medication.** `python -m backend.baselines` learns the usual windows from the labels of days
 1-40, with the old shadow's rules (D1). The rules: start times on a 60-minute circular histogram in local
 time; clusters split at empty bins; the first start per day; support = days with an occurrence /
-evaluable days; window = P10-P90. A routine is monitored only with at least 50 % support. Six are
-monitored, the same six as in the old shadow:
+evaluable days; window = P10-P90. A routine is monitored only with at least 50 % support.
 
-| Routine | Window (Madrid) | Support |
-|---|---|---|
-| user1 breakfast | 05:56-05:59 | 64 % |
-| user1 lunch | 14:56-15:27 | 72 % |
-| user1 dinner | 21:26-22:42 | 82 % |
-| user2 breakfast | 08:08-11:53 | 80 % |
-| user2 dinner | 21:28-22:35 | 64 % |
-| user2 evening medication | 22:51-01:42 | 77 % |
+It must also be **monitorable**: on at least 50 % of its training days with an occurrence, the labelled
+activity lasted long enough to meet the seen rule below (5 EAT minutes, 1 TAKE MEDS minute, counted on
+the minute grid as the evaluation counts them). An activity that is usually shorter than the seen
+rule can never be confirmed, so watching it would only ever suppress or raise. This rule was decided
+on days 1-40 only; `baselines.json` records each routine's `monitorable_share` and `monitored_reason`.
+Five routines are monitored:
+
+| Routine | Window (Madrid) | Support | Monitorable share |
+|---|---|---|---|
+| user1 lunch | 14:56-15:27 | 72 % | 100 % (median 34 min) |
+| user1 dinner | 21:26-22:42 | 82 % | 100 % (median 35.5 min) |
+| user2 breakfast | 08:08-11:53 | 80 % | 90 % (median 12 min) |
+| user2 dinner | 21:28-22:35 | 64 % | 100 % (median 41 min) |
+| user2 evening medication | 22:51-01:42 | 77 % | 87 % (median 1 min) |
+
+user1's breakfast (05:56-05:59, 64 % support) is not monitored: *too short to confirm*, only 24 % of
+its occurrences last 5 labelled minutes (median 3 min, IQR 3-4). No other routine changed with this
+rule.
 
 user1 takes medication at irregular times (no cluster reaches 50 %), so the twin does not watch it.
 
@@ -135,18 +144,20 @@ settings, the baselines and the model's limits (`backend/rules.py`). `backend/te
 fails when a rule changes without being re-validated and re-frozen. `make eval-test` refuses unfrozen
 rules, and refuses a rule version it has already scored (`backend/reports/test_runs.json`, in git).
 
-Days 41-47, rules `07f01d08498f`
-([report](../backend/reports/alerts_validation_07f01d08498f.md)): 41 windows.
+Days 41-47, rules `afde6e4ed388`
+([report](../backend/reports/alerts_validation_afde6e4ed388.md)): 34 windows.
 
 | | windows | confirmed (not in the labels) | suppressed (likely out) | raised low | false alerts | correct alerts | misses at home |
 |---|---|---|---|---|---|---|---|
-| all six routines | 41 | 26 (4) | 13 | 2 | 0 | 2 | 1 |
+| all five routines | 34 | 25 (4) | 7 | 2 | 0 | 2 | 1 |
 
 There were no false alerts. Both raised windows were right: user2 took no dose on 2 June and ate no
 breakfast on 3 June. The one miss at home is user2's dose on 5 June, which the model "confirmed"
-although the labels have none. Of the 13 suppressions, user1's breakfast accounts for 6. It is 3-4
-labelled minutes right before leaving the house, so the 5-minute rule and the hallway exit nearly
-always hold it back.
+although the labels have none. The previous version, `07f01d08498f`
+([report](../backend/reports/alerts_validation_07f01d08498f.md)), also watched user1's breakfast: 7
+more windows, 6 of them suppressed as likely out and 1 confirmed. That routine is 3-4 labelled minutes
+right before leaving the house, which led to the monitorability rule above. The other routines'
+results are identical in both versions.
 
 **Data alerts.** These are no data from the home, ambient sensors silent, a stale sensor, and a resident
 not detected for longer than their longest training sleep. Each resolves when its gap ends. A stale

@@ -162,6 +162,20 @@ def summarize(rows: list[dict]) -> dict:
     return out
 
 
+def routines_table() -> list[str]:
+    """Every learned routine with its monitorability (backend/config/baselines.json, days 1-40)."""
+    base = json.loads(limits_mod.BASELINES_FILE.read_text())
+    out = ["## Routines (learned on days 1-40)", "",
+           "Monitored only with support >= 50 % and, on >= 50 % of the occurrences, the labelled activity long "
+           "enough to meet the seen rule (backend/baselines.py).", "",
+           "| routine | window (local) | support | monitorable share | monitored | reason |", "|---|---|---|---|---|---|"]
+    for r in base["routines"]:
+        w0, w1 = int(r["window_start_min"]), int(r["window_end_min"])
+        out.append(f"| {r['id']} | {w0 // 60:02d}:{w0 % 60:02d}-{w1 // 60:02d}:{w1 % 60:02d} | {r['support']:.2f} | "
+                   f"{r['monitorable_share']:.2f} | {'yes' if r['monitored'] else 'no'} | {r['monitored_reason']} |")
+    return out
+
+
 def markdown(name: str, days, version: str, summary: dict, rows: list[dict], alerts: list) -> str:
     head = (f"# Alert rules on the {name} days {days[0]}-{days[1]}\n\n"
             f"Rules version `{version}`, made by `python -m backend.evaluate{' --final' if name == 'test' else ''}` "
@@ -188,7 +202,8 @@ def markdown(name: str, days, version: str, summary: dict, rows: list[dict], ale
                       f"{r['span_minutes']} | {verdict} |")
     data_alerts = Counter(a.kind for a in alerts if a.status == "active" and a.kind not in
                           ("meal_not_confirmed", "medication_not_confirmed"))
-    tail = ["", "## Data alerts raised", "", ", ".join(f"{k}: {v}" for k, v in sorted(data_alerts.items())) or "none"]
+    tail = ["", "## Data alerts raised", "", ", ".join(f"{k}: {v}" for k, v in sorted(data_alerts.items())) or "none",
+            "", *routines_table()]
     return head + "\n".join(lines) + "\n" + "\n".join(detail) + "\n" + "\n".join(tail) + "\n"
 
 

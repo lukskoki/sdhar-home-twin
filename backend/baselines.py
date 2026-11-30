@@ -19,6 +19,13 @@ are learned here; the others come from ml/model/meta.json (backend/twin/limits.p
                    with support >= 50 %. Relevant rooms: the smallest set of BLE rooms covering
                    >= 90 % of the activity's labelled minutes; their sensors are the relevant
                    sensors (a stale one lowers an alert's confidence).
+                   Monitorability (decided on days 1-40, 30 Nov 2026): a routine is also monitored
+                   only if, on >= 50 % of its occurrences, the labelled activity lasted long enough to
+                   meet the seen rule (>= 5 EAT / >= 1 TAKE MEDS labelled minutes). An activity that is
+                   usually shorter than the seen rule can never be confirmed, so watching it would only
+                   ever suppress or raise. Labelled minutes are counted on the minute grid as the
+                   evaluation counts them (minute m counts if a label of the activity covers instant m),
+                   over the activity's labels starting in that occurrence's cluster cycle.
   sleep_cap_s      per resident, the longest labelled SLEEP episode (consecutive SLEEP labels joined):
                    "not detected, last seen inside" for longer than that reads as "BLE lost".
                    Intervals cut at common.data.MAX_LABEL_HOURS (gaps in the labelling) are left out.
@@ -131,6 +138,33 @@ def occurrence_starts(starts: pd.Series, cluster: tuple[int, int], bin_min: int)
     return mine.groupby(cycle.to_numpy()).min()
 
 
+def occurrence_minutes(mine: pd.DataFrame, cluster: tuple[int, int], bin_min: int) -> pd.Series:
+    """Labelled minutes per cluster cycle: the minute-grid minutes covered by the activity's labels that
+    start in the cluster, joined per cycle (the same count as backend.evaluate.label_minutes)."""
+    mine = mine[in_cluster(local_minute(mine["start"]), cluster, bin_min)]
+    cycle = (mine["start"].dt.tz_convert(TIMEZONE) - pd.Timedelta(minutes=cluster[0] * bin_min)).dt.normalize()
+    out = {}
+    for c, group in mine.groupby(cycle.to_numpy()):
+        grid = set()
+        for a, b in zip(group["start"], group["end"]):
+            grid.update(pd.date_range(a.ceil("min"), b, freq="1min", inclusive="left"))
+        out[c] = len(grid)
+    return pd.Series(out, dtype=int)
+
+
+def monitorability(minutes: pd.Series, seen_min: int, activity: str, share_min: float) -> tuple[float, bool, str]:
+    """The share of occurrences whose labelled activity meets the seen rule, and the reason in words."""
+    share = float((minutes >= seen_min).mean()) if len(minutes) else 0.0
+    lo, hi = (int(np.floor(minutes.quantile(q))) for q in (0.25, 0.75)) if len(minutes) else (0, 0)
+    med = float(minutes.median()) if len(minutes) else 0.0
+    ok = share >= share_min
+    spread = f"median {med:g} min, IQR {lo}-{hi}"
+    reason = (f"long enough to confirm: {share:.0%} of occurrences last >= {seen_min} labelled {activity} min ({spread})"
+              if ok else
+              f"too short to confirm: only {share:.0%} of occurrences last >= {seen_min} labelled {activity} min ({spread})")
+    return share, ok, reason
+
+
 def circular_percentiles(minutes: np.ndarray, arc_start_min: float, percentiles: list[float]) -> list[float]:
     offsets = (np.asarray(minutes) - arc_start_min) % MINUTES_PER_DAY
     return [float((arc_start_min + np.percentile(offsets, q)) % MINUTES_PER_DAY) for q in percentiles]
@@ -185,16 +219,24 @@ def learn_routines(labels: pd.DataFrame, presence: pd.DataFrame, rules: dict) ->
                 occ = occurrence_starts(starts, cluster, bin_min)
                 lo, hi = circular_percentiles(local_minute(occ), cluster[0] * bin_min, rules["percentiles"])
                 support = len(occ) / n_days
+                seen_min = int(rules["seen_min_minutes"][activity])
+                share, long_enough, why = monitorability(occurrence_minutes(mine, cluster, bin_min), seen_min,
+                                                         activity, float(rules["min_monitorable_share"]))
+                frequent = support >= float(rules["min_support"])
+                reason = (f"monitored: support {support:.0%} >= {float(rules['min_support']):.0%}; {why}" if frequent and long_enough
+                          else f"not monitored: support {support:.0%} < {float(rules['min_support']):.0%}" if not frequent
+                          else f"not monitored: {why}")
                 out.append({
                     "id": f"{user}-{slug(activity)}-{number}", "user": user, "activity": activity,
                     "cluster_start_min": cluster[0] * bin_min,
                     "cluster_end_min": ((cluster[0] + cluster[1]) * bin_min) % MINUTES_PER_DAY,
                     "starts": int(in_cluster(local_minute(starts), cluster, bin_min).sum()),
                     "occurrences": len(occ), "evaluable_days": n_days, "support": round(support, 3),
-                    "monitored": bool(support >= float(rules["min_support"])),
+                    "monitorable_share": round(share, 3),
+                    "monitored": bool(frequent and long_enough), "monitored_reason": reason,
                     "window_start_min": round(lo, 1), "window_end_min": round(hi, 1),
                     "width_min": round((hi - lo) % MINUTES_PER_DAY, 1),
-                    "seen_min_minutes": int(rules["seen_min_minutes"][activity]),
+                    "seen_min_minutes": seen_min,
                     "relevant_rooms": rooms, "relevant_sensors": sensors,
                     "evidence": f"{len(occ)} of {n_days} training days have a labelled {activity} start in "
                                 f"{cluster[0] * bin_min // 60:02d}:00-{((cluster[0] + cluster[1]) * bin_min // 60) % 24:02d}:00 local; "
@@ -237,9 +279,9 @@ def main(out: Path = BASELINES_FILE) -> int:
     out.write_text(json.dumps(data, indent=2) + "\n")
     for r in data["routines"]:
         w0, w1 = r["window_start_min"], r["window_end_min"]
-        print(f"{r['id']:<22} support {r['support']:.2f} ({r['occurrences']}/{r['evaluable_days']})"
-              f"{'  MONITORED' if r['monitored'] else '           '} window {int(w0)//60:02d}:{int(w0)%60:02d}-"
-              f"{int(w1)//60:02d}:{int(w1)%60:02d} local, rooms {[x['room'] for x in r['relevant_rooms']]}")
+        print(f"{r['id']:<22} support {r['support']:.2f} ({r['occurrences']}/{r['evaluable_days']}) "
+              f"monitorable {r['monitorable_share']:.2f}{'  MONITORED' if r['monitored'] else '           '} window "
+              f"{int(w0)//60:02d}:{int(w0)%60:02d}-{int(w1)//60:02d}:{int(w1)%60:02d} local\n    {r['monitored_reason']}")
     print(f"not detected {data['not_detected_s']} s, sleep caps {data['sleep_cap_s']}")
     print(f"-> {out}")
     return 0

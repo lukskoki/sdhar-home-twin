@@ -13,6 +13,9 @@ routines:
   activities: ["EAT", "TAKE MEDS"]
   bin_min: 60                 # circular histogram of local start times; clusters split at empty bins
   min_support: 0.5            # monitored only if it occurs on >= 50 % of the evaluable training days
+  # ... and only if on >= 50 % of those occurrences the labelled activity meets the seen rule below:
+  # an activity usually shorter than the seen rule can never be confirmed (decided on days 1-40).
+  min_monitorable_share: 0.5
   percentiles: [10, 90]       # the window = P10-P90 of the first start per day
   relevant_room_coverage: 0.9 # relevant rooms cover >= 90 % of the activity's labelled minutes
   # Seen rule: minutes the model shows the activity (status ok) between window start and deadline.

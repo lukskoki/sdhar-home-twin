@@ -138,4 +138,37 @@ at during S2. The 13 June false alert is part of those days.
 | Days 41-47, rules `07f01d08498f` ([report](../backend/reports/alerts_validation_07f01d08498f.md)) | Claude | 41 windows: 26 confirmed (4 not in the labels), 13 suppressed (all "likely out"), 2 raised (low), **0 false alerts**, 2 correct alerts, 1 miss at home (user2's dose on 5 June "confirmed" by the model without a labelled dose) |
 | Observation for Alex, not acted on | Claude | user1's breakfast (window 05:56-05:59) is 3-4 labelled minutes right before leaving: 6 of its 7 windows are suppressed as likely out, and the 5-minute rule could not confirm it even when the labels show it. A rule change would be decided on 41-47 and re-frozen |
 | `python -m pytest backend/tests` | Claude | 87 passed, 1 skipped (the guard, the freeze and the scoring definitions have tests) |
-| The validation results and the open observation | Alex | to do |
+| The validation results and the open observation | Alex | reviewed; decided a general monitorability rule (next section) |
+
+## Session 1, continued: 30 Nov 2026, monitorability rule
+
+### What Alex decided
+- user1's breakfast gets **none** of the three one-off fixes (leave it, lower its minimum, drop it).
+  Instead a **general monitorability rule** in the baselines, decided on training days 1-40 only: a
+  routine is monitored only if, on at least 50 % of its training days with an occurrence, the
+  labelled activity lasted long enough to meet the seen rule (>= 5 EAT minutes / >= 1 TAKE MEDS
+  minute).
+- Reason: a routine whose activity is usually shorter than the seen rule can never be confirmed, so
+  watching it can only suppress or raise. That is a property of the routine, learned from the training
+  labels, not a tuning of one routine against the validation days.
+- Each routine's monitorability share and reason are recorded in baselines.json and the report; the
+  rules are re-validated on 41-47 and frozen as a new version.
+
+### What Claude did
+- `backend/baselines.py`: `occurrence_minutes` (labelled minutes per occurrence on the minute grid,
+  the same count as the evaluation's "happened"; the activity's labels starting in the cluster cycle,
+  joined) and `monitorability`; `min_monitorable_share: 0.5` in settings.yaml. baselines.json gains
+  `monitorable_share` and `monitored_reason` per routine.
+- `backend/evaluate.py`: the report lists every routine with its monitorability share and reason.
+- Tests: `backend/tests/test_baselines.py` (grid counting, joined labels, too short vs long enough, the
+  shipped baselines carry the fields).
+- Re-ran `make baselines` (days 1-40) and `make eval-validation` (days 41-47); froze `afde6e4ed388`.
+  `frozen_rules.json` keeps the previous version and why it was superseded.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `make baselines` on days 1-40 | Claude | only user1-eat-1 changes: monitored → not monitored, "too short to confirm: only 24 % of occurrences last >= 5 labelled EAT min (median 3 min, IQR 3-4)". Every other field of baselines.json is unchanged. The other monitored routines' shares: user1 lunch 100 %, user1 dinner 100 %, user2 breakfast 90 %, user2 dinner 100 %, user2 medication 87 %. No unmonitored routine would have become monitored (all fail on support) |
+| Days 41-47, rules `afde6e4ed388` ([report](../backend/reports/alerts_validation_afde6e4ed388.md)) | Claude | 34 windows: 25 confirmed (4 not in the labels), 7 suppressed (all "likely out"), 2 raised (low), **0 false alerts**, 2 correct alerts, 1 miss at home. Identical to `07f01d08498f` minus user1's breakfast (7 windows: 1 confirmed, 6 suppressed) |
+| `python -m pytest backend/tests` | Claude | 92 passed, 1 skipped |
+| The new rule and its results | Alex | to do |

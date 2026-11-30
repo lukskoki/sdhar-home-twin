@@ -127,11 +127,11 @@ stale). Every value with a source carries its `provenance`: `observed`, `estimat
 `home/twin/alerts`, one message per event (`event`: `raised`, `resolved`, `expired`, `closed`):
 
 ```json
-{"ts": "2022-06-11T05:02:24.026711Z", "run_id": 8, "event": "raised", "id": "user1-eat-1@2022-06-11",
+{"ts": "2022-06-11T14:29:24.026711Z", "run_id": 8, "event": "raised", "id": "user1-eat-4@2022-06-11",
  "kind": "meal_not_confirmed", "level": "alert", "severity": "warning", "title": "Meal not confirmed",
- "text": "user1: the model showed eating for 0 of the 5 minutes needed in the usual window 05:56-05:59 (checked until 06:59).",
+ "text": "user1: the model showed eating for 0 of the 5 minutes needed in the usual window 14:56-15:27 (checked until 16:27).",
  "confidence": "normal", "reasons": [], "user": "user1", "sensor": null, "activity": "EAT",
- "since": "2022-06-11T03:56:18.000000Z", "deadline": "2022-06-11T04:59:18.000000Z", "raised_at": "...",
+ "since": "2022-06-11T12:56:00.000000Z", "deadline": "2022-06-11T14:27:30.000000Z", "raised_at": "...",
  "status": "active", "resolved_at": null, "resolution": null}
 ```
 

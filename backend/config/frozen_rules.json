@@ -1,7 +1,10 @@
 {
-  "rules_version": "07f01d08498f",
+  "rules_version": "afde6e4ed388",
   "frozen_on": "2026-11-30",
   "validated_on_days": [41, 47],
-  "report": "backend/reports/alerts_validation_07f01d08498f.md",
+  "report": "backend/reports/alerts_validation_afde6e4ed388.md",
+  "change": "Monitorability rule in the baselines (decided on days 1-40): a routine is monitored only if, on >= 50 % of its training occurrences, the labelled activity meets the seen rule. user1-eat-1 (breakfast 05:56-05:59, median 3 labelled min) is no longer monitored; no other routine changed.",
+  "previous": [{"rules_version": "07f01d08498f", "report": "backend/reports/alerts_validation_07f01d08498f.md",
+                "superseded_because": "user1-eat-1 could never be confirmed (6 of 7 validation windows suppressed)"}],
   "note": "Alert-rule decisions are made on days 41-47 only. Changing a rule changes this version: re-run python -m backend.evaluate, review, and freeze the new version here. Days 48-62: python -m backend.evaluate --final, once per version."
 }
