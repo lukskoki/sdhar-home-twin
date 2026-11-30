@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| backend, frontend | the twin's state and views | | | to be added |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 1 of 5) |
 
 ## Quick start
 
@@ -33,6 +33,7 @@ seconds.
 
 | To | Do |
 | --- | --- |
+| see the twin's dashboard | open http://localhost:8020 |
 | see what each resident is doing now | open http://localhost:8010/activity |
 | try the model's HTTP API | open http://localhost:8010/docs |
 | watch the estimates arrive | `docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'` |
@@ -106,8 +107,11 @@ ml/                    the activity model: training pipeline, model service, Doc
   reports/, figures/   how the model was chosen: comparison tables and charts
   tests/               unit tests and the replay -> model chain
   README.md            the ML pipeline: data, features, experiments, training
+backend/               the twin: state and rules (twin/), store, service, API, Dockerfile, tests/
+frontend/              the dashboard the backend serves (static HTML/JS, no build step)
 common/                shared by replay and ml: dataset preparation (data.py), sensors.yaml,
                        paths and names (schema.py), MQTT topics and messages (bus.py)
 ```
 
-Tests: `python -m pytest ml/tests replay/tests` (the Python setup is in [ml/README.md](ml/README.md)).
+Tests: `python -m pytest ml/tests replay/tests backend/tests` (the Python setup is in [ml/README.md](ml/README.md);
+the backend's in [docs/backend.md](docs/backend.md)).

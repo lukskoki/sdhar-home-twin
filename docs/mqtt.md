@@ -90,6 +90,33 @@ MEDITATE, OUT HOME, PET, READ, RELAX, SHOWER, SLEEP, TAKE MEDS, WATCH TV, WORK, 
   them fall below the confidence threshold and come out `UNKNOWN`, and 90% of the rest are right.
   `no data` comes from gaps in the recording itself. See [ml/reports/run_report.md](../ml/reports/run_report.md).
 
+## ml/model/meta.json as an interface
+
+The backend reads its limits from `ml/model/meta.json` at startup and copies none of them, so the
+twin's data-quality view and the model's warnings use the same numbers. **If you change or retrain
+the model, keep these keys.** `backend/tests/test_limits.py` fails if one disappears, and checks the
+backend's stale limits against `ml.validation.SilenceCheck` and its seek rule against
+`ml.service.core.MAX_JUMP`:
+
+| Key | The backend uses it for |
+|---|---|
+| `version` | shown with every estimate |
+| `silence.margin`, `silence.longest_silence_min` | a sensor's stale limit: max(60 min, margin × longest training silence), as `SilenceCheck.limit_min` |
+| `stale.all_min` | the house gap |
+| `stale.ambient_min` | the ambient outage |
+| `stale.band_silent_min` | when a wristband counts as silent |
+
+How the two services judge the data:
+
+| Condition | ml (warning or status) | backend (state) | Same? |
+|---|---|---|---|
+| nothing from any source | `no data` after `stale.all_min` (30 min) | house gap after the same 30 min | yes |
+| no ambient sensor, other sources report | warning "no ambient sensor event for N min" after `stale.ambient_min` | ambient outage after the same 30 min | yes; the backend also stops flagging single sensors during it (root cause) |
+| one sensor silent | warning "sensor X silent ..." at its limit, counted from its last event since the replay started or jumped; also during an ambient outage | stale at the same limit, counted from the latest of its last event, the run start and the end of the last outage; never during an outage | same limit, different start and suppression |
+| a resident's BLE silent | warning after `stale.ble_silent_min` (10 min) **only while the wristband reports** | "not detected" after 1000 s without a BLE row, whatever the wristband does (backend/config/baselines.json, days 1-40) | different condition, so different limit |
+| a wristband silent | warning after `stale.band_silent_min` (30 min) while BLE sees the resident | wristband not alive after the same 30 min, whatever BLE does | same limit, different condition |
+| seek | clock back, or more than 6 h ahead | the same: a new run | yes |
+
 ## Controlling the replay
 
 Publish JSON to `home/replay/control`:
