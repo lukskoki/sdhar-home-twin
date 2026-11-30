@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from statistics import mean
 
+from backend.twin import alerts
 from backend.twin.routines import LOCAL
 from backend.twin.state import AWAY, ESTIMATED, LIKELY_OUT, OBSERVED
 
@@ -52,10 +53,13 @@ class MetricRules:
     meal_min_minutes: int = 5
     meds_merge_gap_min: int = 5
     meds_min_minutes: int = 1
+    routine_min_support: float = 0.5     # settings routines.min_support: why a routine is not monitored
 
     @classmethod
     def from_settings(cls, settings: dict) -> "MetricRules":
-        m = settings.get("metrics", {}) or {}
+        m = dict(settings.get("metrics", {}) or {})
+        if "min_support" in (settings.get("routines") or {}):
+            m["routine_min_support"] = settings["routines"]["min_support"]
         return cls(**{k: type(getattr(cls, k))(m[k]) for k in cls.__dataclass_fields__ if k in m})
 
 
@@ -139,6 +143,46 @@ def at_least(n_unobserved: int) -> str | None:
     return "at least: part of the day was unobserved" if n_unobserved else None
 
 
+# ---- what a count says (the dashboard shows these texts as they are) ----
+
+COUNT_WORDS = {"meals": ("meal", "meals"), "doses": ("dose", "doses"), "visits": ("visit", "visits")}
+
+
+def count_headline(n: int | None, unit: str) -> str | None:
+    """'2 meals', '1 dose', and for 0 'no dose seen': a count of 0 only says nothing was seen while
+    the twin could observe, so it is never shown as a bare (or 'at least') 0."""
+    if n is None:
+        return None
+    one, many = COUNT_WORDS[unit]
+    return f"no {one} seen" if n == 0 else f"{n} {one if n == 1 else many}"
+
+
+def count_note(n: int, n_unobserved: int) -> str | None:
+    """'at least' only for a count above 0; 'at least 0' says nothing."""
+    if not n_unobserved:
+        return None
+    return at_least(n_unobserved) if n else "part of the day was unobserved"
+
+
+def monitoring(routines, user: str, activity: str, rules: MetricRules) -> dict:
+    """Whether the alerts watch a usual window of this activity for this resident (routines learned
+    on days 1-40, backend/config/baselines.json), and if not, why in a few words:
+      irregular routine     no time of day with the activity on >= min_support of the training days
+      too short to confirm  a regular time exists, but the activity is usually too short to confirm
+      no routine learned    the activity never appeared in the labels of days 1-40"""
+    mine = [r for r in routines if r.user == user and r.activity == activity]
+    watched = [r.id for r in mine if r.monitored]
+    if watched:
+        return {"monitored": True, "reason": None, "routines": watched}
+    if not mine:
+        reason = "no routine learned"
+    elif any(r.support >= rules.routine_min_support for r in mine):
+        reason = "too short to confirm"
+    else:
+        reason = "irregular routine"
+    return {"monitored": False, "reason": reason, "routines": []}
+
+
 # ---- episodes ----
 
 def runs(mins: list[datetime], hit, miss, merge_gap: int, min_len: int) -> list[tuple[datetime, datetime, int]]:
@@ -207,14 +251,17 @@ def episodes(rows: dict, day: list[datetime], activity: str, merge_gap: int, min
     act = {m: ml_activity(rows.get(m)) for m in day}
     rs = runs(day, lambda m: act[m] == activity, lambda m: act[m] not in (None, activity), merge_gap, min_len)
     unobs = sum(a is None for a in act.values())
-    return metric(len(rs), unit, src, ESTIMATED, unobs, len(day), at_least(unobs),
-                  times=[hhmm(a) for a, _, _ in rs], minutes=[n for _, _, n in rs])
+    out = metric(len(rs), unit, src, ESTIMATED, unobs, len(day), count_note(len(rs), unobs),
+                 times=[hhmm(a) for a, _, _ in rs], minutes=[n for _, _, n in rs])
+    out["headline"] = count_headline(out["value"], unit)
+    return out
 
 
 def bathroom_visits(rows: dict, span: tuple | None) -> dict:
     src = "BLE (debounced room) in the model's sleep span"
     if span is None:
-        return metric(None, "visits", src, OBSERVED, 1, 1, "not computable: no observed sleep onset and wake-up")
+        return {**metric(None, "visits", src, OBSERVED, 1, 1, "not computable: no observed sleep onset and wake-up"),
+                "headline": None}
     mins = minutes(*span)
     visits, inside, unobs = [], False, 0
     for m in mins:
@@ -225,8 +272,13 @@ def bathroom_visits(rows: dict, span: tuple | None) -> dict:
         if here and not inside and m > span[0]:     # a visit already going on at onset is not a night visit
             visits.append(m)
         inside = here
-    note = "at least: BLE could not place them for part of the night" if unobs else None
-    return metric(len(visits), "visits", src, OBSERVED, unobs, len(mins), note, times=[hhmm(v) for v in visits])
+    note = None
+    if unobs:
+        note = ("at least: BLE could not place them for part of the night" if visits
+                else "BLE could not place them for part of the night")
+    out = metric(len(visits), "visits", src, OBSERVED, unobs, len(mins), note, times=[hhmm(v) for v in visits])
+    out["headline"] = count_headline(out["value"], "visits")
+    return out
 
 
 def time_out(rows: dict, day: list[datetime]) -> dict:
@@ -288,9 +340,25 @@ def wristband(rows: dict, day: list[datetime]) -> dict:
     }
 
 
+# why a window was not evaluable: the kinds of unobserved stretch alerts.py records, in plain words
+NOT_EVALUABLE_WHY = {
+    alerts.U_LIKELY_OUT: "out of home", alerts.U_HOUSE_GAP: "house gap",
+    alerts.U_AMBIENT: "ambient sensors silent", alerts.U_BLE_LOST: "resident not located (BLE lost)",
+    alerts.U_LOCATION: "location unknown", alerts.U_MODEL: "no estimate from the model",
+}
+
+
+def outcome_text(status: str, reasons) -> str:
+    """'confirmed', 'not confirmed', or 'not evaluable: <why>': the reason is always given."""
+    if status != "not evaluable":
+        return status
+    why = [NOT_EVALUABLE_WHY.get(r, r) for r in reasons or []]
+    return "not evaluable: " + (", ".join(dict.fromkeys(why)) if why else "reason not recorded")
+
+
 def routine_outcomes(occurrences: list[dict], activity: str) -> list[dict]:
     """The alerts' judgement of the day's monitored windows of an activity (alerts.py): seen,
-    suppressed (unobserved) or raised."""
+    suppressed (unobserved) or raised. `text` is what the dashboard shows."""
     out = []
     for o in occurrences:
         if o.get("activity") != activity:
@@ -299,7 +367,7 @@ def routine_outcomes(occurrences: list[dict], activity: str) -> list[dict]:
         if o.get("seen_later_at"):
             status = "confirmed later"
         out.append({"routine_id": o["routine_id"], "status": status, "confidence": o.get("confidence"),
-                    "reasons": o.get("reasons") or []})
+                    "reasons": o.get("reasons") or [], "text": outcome_text(status, o.get("reasons"))})
     return out
 
 
@@ -317,8 +385,16 @@ def short_history(rows: dict, d: date, rules: MetricRules, run_start: datetime |
             "until": iso(end), "until_local": hhmm(end)}
 
 
+def with_monitoring(m: dict, mon: dict) -> dict:
+    """An episode count with whether its usual window is watched; an unwatched one says why."""
+    m = {**m, "monitoring": mon}
+    if not mon["monitored"] and m["value"] is not None:
+        m["note"] = " · ".join(filter(None, [f"not monitored ({mon['reason']})", m["note"]]))
+    return m
+
+
 def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), rules: MetricRules = MetricRules(),
-          run_start: datetime | None = None, lookback: timedelta | None = None) -> dict:
+          run_start: datetime | None = None, lookback: timedelta | None = None, routines=()) -> dict:
     """One resident's metrics for local date d, from ledger rows of one run covering rows_span(d)
     (rows outside it are ignored). Each row: minute (datetime, UTC), the ledger's columns. With the
     run's start and the model's lookback, the row also says how many minutes fell in the model's
@@ -332,9 +408,11 @@ def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), 
     meals = episodes(rows, day, "EAT", rules.meal_merge_gap_min, rules.meal_min_minutes, "meals",
                      "activity model (EAT, status ok)")
     meals["routines"] = routine_outcomes(list(occurrences), "EAT")
+    meals = with_monitoring(meals, monitoring(routines, user, "EAT", rules))
     meds = episodes(rows, day, "TAKE MEDS", rules.meds_merge_gap_min, rules.meds_min_minutes, "doses",
                     "activity model (TAKE MEDS, status ok)")
     meds["routines"] = routine_outcomes(list(occurrences), "TAKE MEDS")
+    meds = with_monitoring(meds, monitoring(routines, user, "TAKE MEDS", rules))
     short = short_history(rows, d, rules, run_start, lookback)
     return {
         "user": user, "date": d.isoformat(), "coverage": share(recorded, len(day)),

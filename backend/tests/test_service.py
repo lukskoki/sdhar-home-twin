@@ -88,7 +88,9 @@ def test_metrics_are_stored_per_local_day_and_served(service):
     (day,) = body["days"]
     assert day["date"] == "2022-06-10" and day["run_id"] == service.state.run_id
     assert day["coverage"] == round(3 / 1440, 3)
-    assert day["metrics"]["meals"]["value"] == 0 and day["metrics"]["meals"]["note"].startswith("at least")
+    meals = day["metrics"]["meals"]
+    assert meals["value"] == 0 and meals["headline"] == "no meal seen" and "at least" not in meals["note"]
+    assert "part of the day was unobserved" in meals["note"]
     assert [r["date"] for r in body["live"]] == ["2022-06-10"]
     assert service.metrics_version >= 1
     # every recorded minute is in the model's short history: the run started 3 minutes ago
@@ -110,3 +112,28 @@ def test_a_new_run_stores_the_old_runs_days_first(service):
     service.store.commit()
     from backend.store import daily_rows
     assert [d["run_id"] for d in daily_rows(service.store.path, "user1")] == [1]
+
+
+def test_a_day_is_recomputed_until_its_after_midnight_window_is_judged(limits):
+    # user2's medication window: 22:51 local + 171 min, then the grace and the estimates' wait
+    from dataclasses import replace
+    from datetime import date, datetime, timedelta, timezone
+
+    from backend.service import metrics_tail, refresh_dates
+    from backend.twin.routines import Routine
+    late = Routine(id="user2-take-meds-2", user="user2", activity="TAKE MEDS", window_start_min=1371.4,
+                   width_min=170.9, seen_min_minutes=1, monitored=True, support=0.77)
+    lim = replace(limits, routines=(late,), grace_s=3600, estimate_wait_s=7200)
+    tail = metrics_tail(lim, timedelta(minutes=30))
+    assert tail == timedelta(minutes=1371.4 + 170.9 - 1440 + 60 + 120 + 30)
+    judged = datetime(2022, 6, 14, 1, 45, tzinfo=timezone.utc)      # 03:45 Madrid: the window of 13 June is judged
+    assert refresh_dates(judged, tail) == [date(2022, 6, 13), date(2022, 6, 14)]
+    no_routine = metrics_tail(replace(lim, routines=()), timedelta(minutes=30))
+    assert refresh_dates(judged, no_routine) == [date(2022, 6, 14)]  # the old rule would have stopped at 00:30 UTC
+
+
+def test_the_page_is_revalidated_so_a_rebuild_is_never_served_from_the_cache(service, tmp_path):
+    (tmp_path / "app.js").write_text("// x")
+    client = TestClient(create_app(service, frontend=tmp_path))
+    assert client.get("/app.js").headers["cache-control"] == "no-cache"
+    assert "no-cache" not in client.get("/api/status").headers.get("cache-control", "")

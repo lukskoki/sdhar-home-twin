@@ -196,6 +196,24 @@ A span with nothing observed gives `null` ("not computable").
 | Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | as for heart rate. A day with no reading above 0 is "not computable" |
 | Heart rate | the wristband | observed | mean, min and max of the minute means | band silent while not known to be out. Minutes out of home without band data are left out of the span (noted) |
 
+**Counts never read "0" or "at least 0".** Meals, doses and night bathroom visits carry a
+`headline` the panel shows as it is: "2 meals", "1 dose", and for zero "no meal seen" / "no dose
+seen" / "no visit seen", because a zero only says nothing was seen while the twin could observe.
+"At least" is used only for a count above 0 with unobserved time; a zero with unobserved time says
+"part of the day was unobserved".
+
+**Monitored or not.** Meals and medication also say whether the alerts watch a usual window for
+that resident (`monitoring`, from the routines learned on days 1-40). If not, the note says why in
+a few words: *irregular routine* (no time of day with the activity on at least 50 % of the training
+days), *too short to confirm* (a regular time exists, but the activity is usually too short for the
+seen rule), or *no routine learned*. So user1's medication reads "no dose seen · not monitored
+(irregular routine)": the twin has nothing to expect, only nothing seen.
+
+**Usual windows always give their reason.** Each judged window is "confirmed", "not confirmed" or
+"not evaluable: <why>", the why taken from the unobserved stretch the alerts recorded: out of home,
+house gap, ambient sensors silent, resident not located (BLE lost), location unknown, no estimate
+from the model. A test checks that every kind the alerts record has its words.
+
 **Sleep onset and wake-up.** Runs of SLEEP minutes, broken only by more than 10 minutes the model
 shows as something else; minutes it is unsure about never break a run. A run counts from 30 SLEEP
 minutes on. Onset is the first such run's start, final wake-up the last one's end. Both must be seen:
@@ -237,7 +255,11 @@ between two minute marks. The ledger records the settled room every minute.
 
 **Storing a day (D6).** The `daily` table keeps one row per resident and local date, with the run it
 comes from and its coverage, the share of the day's minutes that run recorded. A recomputed day
-replaces the stored one only if its coverage is at least as high. When a run ends (a seek or the loop),
+replaces the stored one only if its coverage is at least as high. The service recomputes a day every 30 simulated minutes until nothing can change it any more: its
+last estimates (2 h after the day ends), and the judgement of a usual window that starts that day
+and ends after midnight. user2's medication window opens at 22:51 and lasts 171 min, so with the
+1-hour grace and the 2-hour wait its day is recomputed until about 04:15 the next morning (before
+this was fixed, that window's outcome never reached the stored day). When a run ends (a seek or the loop),
 its days are recomputed one last time before the new run starts. The panel shows the stored day and
 says when the current run has recorded less of it.
 
@@ -256,7 +278,14 @@ own chart and unit, never a second axis.
 |---|---|
 | filled point | a well-observed day: the run recorded at least 90 % of it, and less than 10 % of the metric's span was unobserved |
 | hollow point, dashed line into it | a partly observed day: the value may be "at least" (the tooltip and table give the unobserved share and the note) |
-| gap in the line | the twin could not compute the metric that day (no observed sleep onset, no step count, ...), or more than half of its span was unobserved: never drawn as 0. The table still lists such a value as "mostly unobserved". Without this rule the replay's last two hours (24 June, 8 % of the day) showed as a drop to 0 meals and 0 h out of home |
+| gap in the line | the twin could not compute the metric that day (no observed sleep onset, no step count, ...), or more than half of its span was unobserved: never drawn as 0. The table still lists such a value as "mostly unobserved". Without this rule the replay's last two hours (24 June, 8 % of the day) showed as a drop to 0 meals and 0 h out of home. The 50 % is a display convention, not derived from data (below) |
+
+**The 50 % gap cut-off is a display convention, not derived from data.** Nothing in the data
+says where a partly observed value stops being worth a point; 50 % ("more unobserved than
+observed") is a readable round line, chosen after seeing the 2-hour stub of 24 June drawn as a drop
+to 0. It only changes what the chart draws: the stored metric, the API, the daily panel and the
+chart's table are the same either way. It lives in `frontend/trends.js` (`MOSTLY_UNOBSERVED`); the
+90 % / 10 % "well observed" thresholds for filled points are display conventions in the same sense.
 
 Hovering a date lists both residents with the value, the unobserved share and the note. Every chart
 has a "Table" with all days, the text alternative to the chart. Fifteen replay days only show the

@@ -68,6 +68,15 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
         except (WebSocketDisconnect, RuntimeError):
             return
 
+    @app.middleware("http")
+    async def revalidate(request, call_next):
+        # the page's files: the browser asks again each time (a cheap 304 via the ETag), so a rebuilt
+        # backend never runs with yesterday's app.js or style.css from the cache
+        response = await call_next(request)
+        if not request.url.path.startswith("/api"):
+            response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     if frontend.exists():
         app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")
     return app

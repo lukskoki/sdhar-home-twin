@@ -323,3 +323,46 @@ debounce; source and provenance shown everywhere).
 | `python -m pytest backend/tests` | Claude | 132 passed, 1 skipped (S4 changes no Python) |
 | The panel by eye, hover, and choices 1-5 | Alex | to do |
 
+## Session 1, continued: 30 Nov 2026, S4 review and Daily care fixes
+
+### What Alex decided
+- S4 choices 1-3 accepted (hollow also for a metric's unobserved share, both residents per chart,
+  the 50 % gap cut-off). The 50 % is to be documented as a display convention, not derived from data,
+  in docs/backend.md and docs/report_alignment.md.
+- Three Daily care fixes from Alex's browser check:
+  1. Medication for a resident without a monitored routine: "no dose seen · not monitored
+     (irregular routine)" instead of "0 doses · at least ..."; "at least 0" is never shown.
+  2. "usual window: not evaluable" always shows its reason ("not evaluable: out of home").
+  3. "run N" only as a tooltip, not on the card.
+
+### What Claude did
+- docs/backend.md (Trends) and report_alignment.md row 17: the 50 % cut-off (and the 90 %/10 %
+  "well observed" thresholds) as display conventions chosen by eye; they change only what the chart
+  draws.
+- metrics.py: count metrics carry a `headline` ("2 meals", "no dose seen"); "at least" only above 0.
+  Meals and medication carry `monitoring` (monitored, or why not: irregular routine / too short to
+  confirm / no routine learned, from the learned routines' `monitored` and `support` and
+  `routines.min_support`). Usual-window outcomes carry `text`, with "not evaluable: <why>" from
+  the alerts' unobserved-stretch kinds. The texts are made in Python so pytest can check them; the
+  panel shows them as they are. `routines.py` and `alerts.py` are unchanged, so the alert rules'
+  version stays `afde6e4ed388`.
+- The card: the run number moved into the tooltip of "whole day recorded"; the note about an
+  older, more complete recording no longer names runs.
+- **Found an S3 bug while checking fix 2:** user2's medication rows never showed a usual-window
+  outcome, although the routine is monitored. Its window opens at 22:51 Madrid and lasts 171 min, so
+  it is judged after midnight plus grace, after the day's last recompute (which stopped 2.5 h after
+  the day ended). The service now recomputes a day until its latest after-midnight window can have
+  been judged (`metrics_tail`: here 5 h 12 min after midnight). Test added.
+- From the browser check: the chips wrapped into tall bold pills (now plain text with small
+  corners); "not computable" stood twice when the value already said so (the note now gives only
+  the why); and **the browser served a stale style.css and validation.js after a rebuild** (its
+  heuristic cache), so the backend now sends `Cache-Control: no-cache` for the page's files: the
+  browser revalidates each one (a cheap 304 via the ETag). Test added. `#day=YYYY-MM-DD` in the
+  address opens Daily care on that day (needed to screenshot a given day; useful in a demo).
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| The three fixes in Chrome (headless, light and dark, after a prefill on the fixed backend), on 11 June (`#day=2022-06-11`) | Claude | user1 medication "no dose seen · not monitored (irregular routine) · part of the day was unobserved"; every "not evaluable" chip says "out of home"; no run number on the cards (in the tooltip of "whole day recorded"). user2's medication rows now show their window outcome on every day but 23 June (that window would end after the replay's last minute) |
+| `python -m pytest backend/tests` | Claude | 145 passed, 1 skipped (plus the tail and no-cache tests: 147). New: no dose without a monitored routine (and never "at least 0" for any count), too short / no routine learned, a monitored routine adds no note, "at least 1 dose", the shipped routines (user1 medication: irregular routine; user2: monitored), "not evaluable" with its reason for each kind and with none recorded, every alert kind has words. Three older tests that expected "at least" on a zero were changed |
+

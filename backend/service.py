@@ -26,6 +26,24 @@ from backend.twin.transition import transition
 log = logging.getLogger("backend")
 
 
+def metrics_tail(limits: Limits, refresh_every: timedelta) -> timedelta:
+    """How long after a local day ends its stored metrics can still change: its last estimates
+    (alerts.estimate_wait_s), and the judgement of a routine window that starts that day and ends
+    after midnight (user2's medication: 22:51 + 171 min + the grace), plus one refresh interval."""
+    past_midnight = max([0.0] + [r.window_start_min + r.width_min - 1440 for r in limits.routines])
+    return (timedelta(minutes=past_midnight) + timedelta(seconds=limits.grace_s + limits.estimate_wait_s)
+            + refresh_every)
+
+
+def refresh_dates(now, tail: timedelta) -> list:
+    """The local dates a refresh recomputes: today and every day that ended less than `tail` ago."""
+    d, last, out = (now - tail).astimezone(LOCAL).date(), now.astimezone(LOCAL).date(), []
+    while d <= last:
+        out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
 class TwinService:
     def __init__(self, limits: Limits, store: Store, broker: Broker | None = None, settings: dict | None = None):
         self.limits, self.store, self.broker = limits, store, broker
@@ -33,6 +51,7 @@ class TwinService:
         self.rules = metrics.MetricRules.from_settings(settings)
         self.refresh_every = timedelta(minutes=float(settings.get("metrics", {}).get("refresh_every_min", 30)))
         self.last_refresh = None              # simulated time of the last metrics refresh
+        self.day_tail = metrics_tail(limits, self.refresh_every)   # how long after midnight a day still changes
         self.live: dict = {}                  # (user, date) -> the metrics of this run so far (unguarded)
         self.metrics_version = 0              # +1 whenever a stored day changes: the dashboard refetches
         self.topics = broker.topics if broker is not None else Topics()
@@ -90,12 +109,11 @@ class TwinService:
         return msg.kind
 
     def refresh_metrics(self, h: Home) -> list[dict]:
-        """Recompute the days this run is recording: today, and yesterday while its last estimates may
-        still arrive (alerts.estimate_wait_s). Each goes to the store's coverage guard (D6). Returns the
-        rows that were stored."""
+        """Recompute the days this run is recording: today, and yesterday while its last estimates or a
+        routine window that ends after midnight can still change it (metrics_tail). Each goes to the
+        store's coverage guard (D6). Returns the rows that were stored."""
         self.last_refresh = h.now
-        wait = timedelta(seconds=self.limits.estimate_wait_s) + self.refresh_every
-        dates = sorted({(h.now - wait).astimezone(LOCAL).date(), h.now.astimezone(LOCAL).date()})
+        dates = refresh_dates(h.now, self.day_tail)
         stored = []
         for d in dates:
             lo, hi = metrics.rows_span(d, self.rules)
@@ -105,7 +123,8 @@ class TwinService:
             for user in h.residents:
                 row = metrics.daily(user, d, self.store.ledger(h.run_id, user, lo, hi),
                                     self.store.occurrences(h.run_id, user, d0, d1), self.rules,
-                                    run_start=h.run_start, lookback=timedelta(seconds=self.limits.model_lookback_s))
+                                    run_start=h.run_start, lookback=timedelta(seconds=self.limits.model_lookback_s),
+                                    routines=self.limits.routines)
                 row["run_id"] = h.run_id
                 self.live[(user, row["date"])] = row
                 if self.store.put_daily(row, h.run_id, h.now):

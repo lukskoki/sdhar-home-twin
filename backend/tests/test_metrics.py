@@ -80,7 +80,8 @@ def test_a_partly_unobserved_day_gives_at_least():
     put(rows, utc(10), utc(10, 30), activity="EAT")
     put(rows, utc(14), utc(16), status="no data")
     out = compute(rows)["metrics"]["meals"]
-    assert out["value"] == 1 and out["note"].startswith("at least")
+    # compute() passes no routines, so the note also says the meal is not monitored
+    assert out["value"] == 1 and out["headline"] == "1 meal" and "at least" in out["note"]
     assert out["unobserved_share"] == round(120 / 1440, 3)
 
 
@@ -155,12 +156,22 @@ def test_night_bathroom_visits_use_the_settled_room_inside_the_sleep_span():
     assert out["value"] == 2 and out["times"] == ["03:00", "05:00"] and out["provenance"] == OBSERVED
 
 
-def test_a_night_with_ble_unknown_gives_at_least_visits():
+def test_a_night_with_ble_unknown_gives_no_visit_seen_not_at_least_zero():
     rows = whole_record()
     a_night(rows)
     put(rows, utc(1), utc(2), activity="SLEEP", room=None, prov="unknown")
     out = compute(rows)["metrics"]["night_bathroom_visits"]
-    assert out["value"] == 0 and out["unobserved_share"] == round(60 / 450, 3) and out["note"].startswith("at least")
+    assert out["value"] == 0 and out["unobserved_share"] == round(60 / 450, 3) and out["headline"] == "no visit seen"
+    assert out["note"] == "BLE could not place them for part of the night"
+
+
+def test_a_visit_in_a_partly_unplaced_night_is_at_least_one():
+    rows = whole_record()
+    a_night(rows)
+    put(rows, utc(1), utc(2), activity="SLEEP", room=None, prov="unknown")
+    put(rows, utc(3), utc(3, 3), activity="SLEEP", room="bathroom")
+    out = compute(rows)["metrics"]["night_bathroom_visits"]
+    assert out["headline"] == "1 visit" and out["note"].startswith("at least")
 
 
 # ---- time out of home ----
@@ -358,3 +369,95 @@ def test_only_this_runs_routine_windows_reach_the_day(tmp_path):
     store.conn.execute(q, ("user1-eat-4", "2022-06-10T12:56:00.000000Z", 2))
     got = store.occurrences(2, "user1", DAY0, DAY0 + timedelta(days=1))
     assert [o["routine_id"] for o in got] == ["user1-eat-4"]
+
+
+# ---- what the daily panel shows for counts and usual windows (the texts come from here) ----
+
+from backend.twin import alerts as A                                       # noqa: E402
+from backend.twin.routines import Routine                                 # noqa: E402
+
+
+def routine(activity="TAKE MEDS", monitored=False, support=0.2, user="user1", rid="r"):
+    return Routine(id=rid, user=user, activity=activity, window_start_min=480, width_min=60, seen_min_minutes=1,
+                   monitored=monitored, support=support)
+
+
+def partly_unobserved_day():
+    rows = whole_record()                                                 # WATCH TV all day: no meal, dose or visit
+    put(rows, utc(10), utc(12), status="low")                             # two unsure hours
+    return rows
+
+
+def test_no_dose_without_a_monitored_routine_says_so_and_never_at_least_zero():
+    out = M.daily("user1", D, list(partly_unobserved_day().values()), [], RULES,
+                  routines=[routine(support=0.2), routine(support=0.13, rid="r2")])
+    meds = out["metrics"]["medication"]
+    assert meds["value"] == 0 and meds["headline"] == "no dose seen"
+    assert meds["note"] == "not monitored (irregular routine) · part of the day was unobserved"
+    assert "at least" not in meds["note"]
+    assert meds["monitoring"] == {"monitored": False, "reason": "irregular routine", "routines": []}
+
+
+def test_an_unmonitored_routine_with_a_regular_time_is_too_short_to_confirm():
+    mon = M.monitoring([routine(activity="EAT", support=0.7)], "user1", "EAT", RULES)
+    assert mon["reason"] == "too short to confirm"
+    assert M.monitoring([], "user1", "EAT", RULES)["reason"] == "no routine learned"
+    assert M.monitoring([routine(activity="EAT", support=0.9, user="user2")], "user1", "EAT", RULES)["reason"] \
+        == "no routine learned"
+
+
+def test_a_monitored_routine_adds_no_not_monitored_note():
+    out = M.daily("user1", D, list(partly_unobserved_day().values()), [], RULES,
+                  routines=[routine(monitored=True, support=0.8, rid="user1-take-meds-2")])
+    meds = out["metrics"]["medication"]
+    assert meds["headline"] == "no dose seen" and meds["note"] == "part of the day was unobserved"
+    assert meds["monitoring"]["monitored"] and meds["monitoring"]["routines"] == ["user1-take-meds-2"]
+
+
+def test_a_dose_on_a_partly_unobserved_day_is_at_least_one():
+    rows = partly_unobserved_day()
+    put(rows, utc(7), utc(7, 2), activity="TAKE MEDS")
+    meds = M.daily("user1", D, list(rows.values()), [], RULES, routines=[routine()])["metrics"]["medication"]
+    assert meds["headline"] == "1 dose" and meds["note"].startswith("not monitored (irregular routine) · at least")
+
+
+def test_no_count_ever_reads_at_least_zero():
+    rows = partly_unobserved_day()
+    a_night(rows)
+    put(rows, utc(0), utc(0, 30), activity="SLEEP", room="bedroom", prov=LIKELY_OUT)   # BLE unsure in the night
+    m = M.daily("user1", D, list(rows.values()), [], RULES)["metrics"]
+    for key, noun in (("meals", "meal"), ("medication", "dose"), ("night_bathroom_visits", "visit")):
+        assert m[key]["value"] == 0 and m[key]["headline"] == f"no {noun} seen", key
+        assert m[key]["unobserved_share"] > 0 and "at least" not in (m[key]["note"] or ""), key
+
+
+def test_the_shipped_routines_give_user1_no_monitored_medication():
+    from backend.twin.limits import load, settings
+    lim, rules = load(), M.MetricRules.from_settings(settings())
+    assert rules.routine_min_support == 0.5
+    assert M.monitoring(lim.routines, "user1", "TAKE MEDS", rules)["reason"] == "irregular routine"
+    assert M.monitoring(lim.routines, "user2", "TAKE MEDS", rules)["monitored"]
+    assert M.monitoring(lim.routines, "user1", "EAT", rules)["monitored"]
+
+
+@pytest.mark.parametrize("reasons, text", [
+    (["not detected (likely out)"], "not evaluable: out of home"),
+    (["house gap"], "not evaluable: house gap"),
+    (["ambient outage", "house gap"], "not evaluable: ambient sensors silent, house gap"),
+    ([], "not evaluable: reason not recorded"),
+])
+def test_not_evaluable_always_gives_its_reason(reasons, text):
+    occ = {"routine_id": "user2-eat-1", "activity": "EAT", "status": "suppressed", "reasons": reasons}
+    (o,) = M.routine_outcomes([occ], "EAT")
+    assert o["status"] == "not evaluable" and o["text"] == text
+
+
+def test_every_unobserved_kind_the_alerts_record_has_plain_words():
+    kinds = {v for k, v in vars(A).items() if k.startswith("U_")}
+    assert kinds == set(M.NOT_EVALUABLE_WHY)
+
+
+def test_confirmed_and_not_confirmed_texts_are_the_status():
+    occ = [{"routine_id": "x", "activity": "EAT", "status": "seen", "reasons": []},
+           {"routine_id": "y", "activity": "EAT", "status": "raised", "reasons": ["model unsure for 27 min"]}]
+    assert [o["text"] for o in M.routine_outcomes(occ, "EAT")] == ["confirmed", "not confirmed"]

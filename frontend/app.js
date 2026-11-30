@@ -139,7 +139,9 @@ function renderAlerts(s, recent) {
 
 // ---- daily care metrics (GET /api/metrics; refetched when the WebSocket says a stored day changed) ----
 
-const daily = { days: [], live: [], selected: null, version: -1, timer: null };
+// #day=YYYY-MM-DD in the address opens Daily care on that day (a link for a demo or a review)
+const daily = { days: [], live: [], selected: (location.hash.match(/day=(\d{4}-\d{2}-\d{2})/) || [])[1] || null,
+  version: -1, timer: null };
 const fmtDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 const dateLabel = (d) => fmtDate.format(new Date(`${d}T00:00:00Z`));
 const METRICS = [
@@ -162,9 +164,10 @@ function metricValue(key, m) {
       const h = Math.floor(m.value), min = Math.round((m.value - h) * 60);
       return { main: `${h} h ${String(min).padStart(2, "0")} min`, sub: `${m.onset} → ${m.wake}` };
     }
-    case "night_bathroom_visits": return { main: `${m.value}`, sub: times };
-    case "meals": return { main: `${m.value}`, sub: times };
-    case "medication": return { main: `${m.value} ${m.value === 1 ? "dose" : "doses"}`, sub: times };
+    // counts: the backend's headline ("2 meals", "no dose seen"), never a bare or "at least" 0
+    case "night_bathroom_visits":
+    case "meals":
+    case "medication": return { main: m.headline ?? String(m.value), sub: times };
     case "time_out_of_home": return { main: minutesText(m.value),
       sub: `${minutesText(m.observed_min)} BLE away · ${minutesText(m.estimated_min)} likely out · model OUT HOME ${minutesText(m.cross_check.value)}` };
     case "steps": return { main: m.value.toLocaleString("en-GB"), sub: "" };
@@ -179,14 +182,15 @@ function provBadges(m) {
 
 function routineChips(m) {
   return (m.routines || []).map((r) => `<span class="chip ${r.status === "not confirmed" ? "raised" : ""}"
-    title="${esc(r.routine_id)}${r.reasons.length ? ": " + esc(r.reasons.join("; ")) : ""}">usual window: ${esc(r.status)}${
+    title="${esc(r.routine_id)}${r.reasons.length ? ": " + esc(r.reasons.join("; ")) : ""}">usual window: ${esc(r.text ?? r.status)}${
     r.confidence === "low" ? " (low confidence)" : ""}</span>`).join("");
 }
 
 function metricRow(key, label, m) {
   const v = metricValue(key, m);
   const pct = Math.round((m.unobserved_share ?? 1) * 100);
-  const note = [m.note, v.sub].filter(Boolean);
+  // the value already says "not computable": the note gives only the why
+  const note = [m.value == null && m.note ? m.note.replace(/^not computable: /, "") : m.note, v.sub].filter(Boolean);
   return `<tr><th scope="row">${esc(label)}</th>
     <td class="v${m.value == null ? " none" : ""}">${esc(v.main)}${note.length
       ? `<span class="sub">${note.map(esc).join(" · ")}</span>` : ""}${routineChips(m)}</td>
@@ -199,7 +203,7 @@ function shortHistory(row) {
   const s = row.short_history;
   if (!s || !s.read_minutes) return "";
   const night = s.read_minutes - s.minutes;
-  return ` · <span title="The model's inputs look back ${s.lookback_min} min; until then after a run starts its estimates are less sure. From the twin's run start, not from the model's warnings.">${
+  return `<span title="The model's inputs look back ${s.lookback_min} min; until then after a run starts its estimates are less sure. From the twin's run start, not from the model's warnings.">${
     s.minutes ? `${minutesText(s.minutes)} of the day` : ""}${s.minutes && night ? " and " : ""}${
     night ? `${minutesText(night)} of the night before` : ""} in the model's short history (run start + ${s.lookback_min} min, until ${s.until_local})</span>`;
 }
@@ -207,11 +211,15 @@ function shortHistory(row) {
 function dailyCard(user, row, live) {
   if (!row) return `<article class="tile"><h3><span>${esc(user)}</span></h3><p class="small muted">Nothing recorded for this day.</p></article>`;
   const cov = Math.round(row.coverage * 100);
-  const liveNote = live && live.run_id !== row.run_id
-    ? ` · this run has recorded ${Math.round(live.coverage * 100)}% of it so far; showing run ${row.run_id}, which recorded more` : "";
+  const older = live && live.run_id !== row.run_id;
+  const liveNote = older
+    ? `the current recording has ${Math.round(live.coverage * 100)}% of this day so far; showing an earlier one that recorded more` : "";
+  // run numbers are for debugging, not for the carer: tooltip only
+  const runTip = `run ${row.run_id}${older ? ` (current run ${live.run_id})` : ""}`;
+  const meta = [liveNote, shortHistory(row)].filter(Boolean).join(" · ");
   return `<article class="tile">
-    <h3><span>${esc(user)}</span><span class="small">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
-    <p class="day-meta">run ${row.run_id}${liveNote}${shortHistory(row)}</p>
+    <h3><span>${esc(user)}</span><span class="small" title="${esc(runTip)}">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
+    ${meta ? `<p class="day-meta">${meta}</p>` : ""}
     <table class="metrics"><colgroup><col class="k"><col class="v"><col class="s"><col class="u"></colgroup><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
       <th scope="col">Unobserved</th></tr></thead>
     <tbody>${METRICS.map(([k, label]) => row.metrics[k] ? metricRow(k, label, row.metrics[k]) : "").join("")}</tbody></table>

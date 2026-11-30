@@ -139,7 +139,8 @@ table.metrics .sub { display: block; font-weight: 400; font-size: 12px; color: v
 .unobs .bar { flex: 1 1 32px; max-width: 56px; min-width: 24px; height: 6px; border-radius: 3px; background: var(--est-bg); overflow: hidden; }
 .unobs .bar > span { display: block; height: 100%; background: var(--text-secondary); }
 .day-meta { font-size: 13px; color: var(--text-secondary); margin: -4px 0 8px; }
-.chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--border); margin: 2px 4px 0 0; }
+.chip { display: inline-block; font-size: 11px; line-height: 1.4; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--border);
+  margin: 3px 4px 0 0; font-weight: 400; white-space: normal; }
 .chip.raised { border-color: var(--warning); }
 
 /* Trends (trends.js): one chart per metric, both residents. Series colours = categorical slots 1, 2. */
@@ -166,4 +167,3 @@ table.trend-table .sub { color: var(--text-secondary); }
 .legend .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); border: 2px solid var(--text-secondary); }
 .legend .pt.hollow { background: var(--surface-1); }
 .legend .gapline { width: 22px; height: 2px; background: linear-gradient(90deg, var(--text-secondary) 0 7px, transparent 7px 15px, var(--text-secondary) 15px); }
-
