@@ -5,6 +5,7 @@ read instead of the dashboard (the report's "programmatic visualization" for sys
   home/twin/health                   retained   every simulated minute, and at once when a gap opens or ends
   home/twin/alerts                   no         one message per alert raised, resolved or closed
   home/twin/alerts/active            retained   the active alerts, whenever they change
+  home/twin/metrics/{user}/{date}    retained   a day's care metrics, whenever the stored day changes
 
 Every payload has `ts` (the simulated time it describes, UTC) and `run_id`. messages() is pure;
 Publisher sends what it returns.
@@ -37,6 +38,9 @@ class TwinTopics:
     def active(self) -> str:
         return f"{self.base}/alerts/active"
 
+    def metrics(self, user: str, date: str) -> str:
+        return f"{self.base}/metrics/{user}/{date}"
+
 
 def messages(h: Home, topics: TwinTopics, minute_due: bool) -> list[tuple[str, dict, bool]]:
     """(topic, payload, retain) for the newest transition. minute_due: publish the per-minute topics."""
@@ -59,6 +63,11 @@ def messages(h: Home, topics: TwinTopics, minute_due: bool) -> list[tuple[str, d
     return out
 
 
+def metrics_messages(rows: list[dict], topics: TwinTopics) -> list[tuple[str, dict, bool]]:
+    """One retained message per stored day (the row as the API returns it)."""
+    return [(topics.metrics(r["user"], r["date"]), r, True) for r in rows]
+
+
 class Publisher:
     """Sends messages() over a common.bus.Connection, throttling the per-minute topics to at most
     `per_s` a real second (at 3600x the clock passes 30 minutes in each of its messages)."""
@@ -73,5 +82,10 @@ class Publisher:
         if h.outputs.closed_minutes and self.clock() - self.last >= self.min_gap:
             due, self.last = True, self.clock()
         for topic, payload, retain in messages(h, self.topics, due):
+            self.conn.publish(topic, payload, retain=retain)
+            self.sent += 1
+
+    def metrics(self, rows: list[dict]) -> None:
+        for topic, payload, retain in metrics_messages(rows, self.topics):
             self.conn.publish(topic, payload, retain=retain)
             self.sent += 1

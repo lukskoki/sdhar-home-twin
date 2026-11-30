@@ -94,8 +94,10 @@ class Band:
     """A resident's wristband. minute_* collect the readings of the minute being recorded."""
     last_ts: datetime | None = None
     bpm: Value = Value()
-    steps_counter: float | None = None   # the band's count since its own reset
-    minute_steps: float = 0.0
+    steps_counter: float | None = None   # the band's daily count (it resets at local midnight)
+    steps_ts: datetime | None = None     # when that count arrived
+    minute_steps: float = 0.0            # steps placed in this minute (see transition.apply_band)
+    minute_counter: float | None = None  # the newest count that arrived in this minute
     minute_bpm_sum: float = 0.0
     minute_bpm_n: int = 0
 
@@ -114,8 +116,10 @@ class LedgerRow:
     house_gap: bool
     ambient_outage: bool
     band_alive: bool
-    steps: float | None
+    steps: float | None              # steps placed in this minute (None: band silent)
     bpm: float | None
+    steps_counter: float | None = None   # the band's daily count, if a reading arrived in this minute
+    settled_room: str | None = None  # the BLE room debounced (limits.room_debounce_s), for visit counts
 
 
 @dataclass(frozen=True)
@@ -206,6 +210,12 @@ class Resident:
     estimate: Estimate = Estimate()
     last_known_estimate: Estimate | None = None
     band: Band = Band()
+    # The BLE room debounced: a new room (or away) becomes the settled one only once BLE has placed the
+    # resident there for limits.room_debounce_s without a break, so a 30-second flicker into the
+    # bathroom is not a visit. Only observed BLE rooms take part; a silence changes nothing.
+    settled_room: str | None = None
+    candidate_room: str | None = None
+    candidate_since: datetime | None = None
 
     @property
     def detection(self) -> str:

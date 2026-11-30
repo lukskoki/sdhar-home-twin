@@ -1,0 +1,314 @@
+"""The daily care metrics (backend/twin/metrics.py), the debounced room (transition) and the daily store's
+coverage guard (D6). Synthetic ledger rows: no dataset, no model."""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+
+from backend.store import Store, daily_rows
+from backend.tests.helpers import at, ble, clock, run
+from backend.twin import metrics as M
+from backend.twin.state import ESTIMATED, LIKELY_OUT, OBSERVED
+
+D = date(2022, 6, 10)                       # local day: 2022-06-09 22:00 UTC to 2022-06-10 22:00 UTC (CEST)
+DAY0 = datetime(2022, 6, 9, 22, 0, tzinfo=timezone.utc)
+RULES = M.MetricRules()
+MIN = timedelta(minutes=1)
+
+
+def utc(h, m=0, day=10):
+    return datetime(2022, 6, day, h, m, tzinfo=timezone.utc)
+
+
+def row(minute, activity="WATCH TV", status="ok", room="living_room", prov=OBSERVED, settled=None, band=True,
+        steps=0.0, bpm=70.0, house_gap=False, reading=None, counter=None):
+    return {"minute": minute, "user": "user1", "room": room, "room_provenance": prov, "reading": reading,
+            "detection": "detected", "house_gap": int(house_gap), "ambient_outage": 0, "band_alive": int(band),
+            "steps": steps if band else None, "bpm": bpm if band else None, "steps_counter": counter,
+            "settled_room": settled if settled is not None else room,
+            "activity": activity if status == "ok" else "UNKNOWN", "model_activity": activity, "status": status}
+
+
+def span(start, end, **kw):
+    out, m = [], start
+    while m < end:
+        out.append(row(m, **kw))
+        m += MIN
+    return out
+
+
+def whole_record(**kw):
+    """The night and day of D, every minute recorded with the given defaults."""
+    lo, hi = M.rows_span(D, RULES)
+    return {r["minute"]: r for r in span(lo, hi, **kw)}
+
+
+def put(rows, start, end, **kw):
+    for r in span(start, end, **kw):
+        rows[r["minute"]] = r
+
+
+def compute(rows, occurrences=()):
+    return M.daily("user1", D, list(rows.values()), list(occurrences), RULES)
+
+
+def a_night(rows):
+    """Asleep 23:00-06:30 local (21:00-04:30 UTC), awake before and after."""
+    put(rows, utc(21, day=9), utc(4, 30), activity="SLEEP", room="bedroom")
+
+
+# ---- no data is never 0 ----
+
+def test_no_rows_gives_none_and_full_unobserved_share():
+    out = M.daily("user1", D, [], [], RULES)
+    assert out["coverage"] == 0.0
+    for name, m in out["metrics"].items():
+        assert m["value"] is None, name
+        assert m["unobserved_share"] == 1.0, name
+
+
+def test_unsure_estimates_count_as_unobserved_not_as_zero_meals():
+    rows = whole_record(status="low confidence")
+    out = compute(rows)["metrics"]["meals"]
+    assert out["value"] is None and out["unobserved_share"] == 1.0
+
+
+def test_a_partly_unobserved_day_gives_at_least():
+    rows = whole_record()
+    put(rows, utc(10), utc(10, 30), activity="EAT")
+    put(rows, utc(14), utc(16), status="no data")
+    out = compute(rows)["metrics"]["meals"]
+    assert out["value"] == 1 and out["note"].startswith("at least")
+    assert out["unobserved_share"] == round(120 / 1440, 3)
+
+
+# ---- the local day ----
+
+def test_the_day_is_the_madrid_calendar_day():
+    rows = {}
+    put(rows, DAY0 - timedelta(hours=1), DAY0 - timedelta(minutes=30), activity="EAT")   # 23:00 local of June 9
+    put(rows, DAY0 + timedelta(minutes=30), DAY0 + timedelta(hours=1), activity="EAT")   # 00:30 local of June 10
+    out = compute(rows)
+    assert out["metrics"]["meals"]["value"] == 1
+    assert out["metrics"]["meals"]["times"] == ["00:30"]
+    assert out["day_minutes"] == 1440 and out["recorded_minutes"] == 30
+
+
+def test_coverage_is_the_recorded_share_of_the_day():
+    rows = {}
+    put(rows, DAY0, DAY0 + timedelta(hours=6))
+    assert compute(rows)["coverage"] == 0.25
+
+
+# ---- sleep and night bathroom visits ----
+
+def test_sleep_onset_wake_and_duration():
+    rows = whole_record()
+    a_night(rows)
+    out = compute(rows)["metrics"]["sleep"]
+    assert (out["onset"], out["wake"]) == ("23:00", "06:30")
+    assert out["value"] == 7.5 and out["unobserved_share"] == 0.0 and out["provenance"] == ESTIMATED
+
+
+def test_unsure_minutes_do_not_split_the_night_but_count_as_unobserved():
+    rows = whole_record()
+    a_night(rows)
+    put(rows, utc(1), utc(2), activity="SLEEP", status="low confidence", room="bedroom")
+    out = compute(rows)["metrics"]["sleep"]
+    assert (out["onset"], out["wake"]) == ("23:00", "06:30")
+    assert out["value"] == 6.5 and out["unobserved_share"] == round(60 / 450, 3)
+    assert out["note"].startswith("at least")
+
+
+def test_a_night_without_an_observed_onset_is_not_computable():
+    rows = whole_record(status="low confidence")
+    put(rows, utc(23, day=9), utc(4, 30), activity="SLEEP", room="bedroom")   # unsure until the sleep begins
+    out = compute(rows)
+    assert out["metrics"]["sleep"]["value"] is None
+    assert "onset not observed" in out["metrics"]["sleep"]["note"]
+    assert out["metrics"]["night_bathroom_visits"]["value"] is None
+    assert "not computable" in out["metrics"]["night_bathroom_visits"]["note"]
+
+
+def test_a_recording_that_starts_asleep_is_not_computable():
+    rows = {}
+    put(rows, DAY0, utc(4, 30), activity="SLEEP", room="bedroom")      # the run starts at midnight, asleep
+    put(rows, utc(4, 30), utc(12))
+    out = compute(rows)["metrics"]["sleep"]
+    assert out["value"] is None and "onset not observed" in out["note"]
+
+
+def test_no_sleep_at_all_is_not_computable_not_zero():
+    out = compute(whole_record())["metrics"]["sleep"]
+    assert out["value"] is None and out["note"].startswith("not computable")
+
+
+def test_night_bathroom_visits_use_the_settled_room_inside_the_sleep_span():
+    rows = whole_record()
+    a_night(rows)
+    put(rows, utc(1), utc(1, 4), activity="SLEEP", room="bathroom")          # 4 min: one visit
+    put(rows, utc(3), utc(3, 2), activity="SLEEP", room="bathroom")          # 2 min: another
+    put(rows, utc(6), utc(6, 5), room="bathroom")                            # after wake-up: not a night visit
+    out = compute(rows)["metrics"]["night_bathroom_visits"]
+    assert out["value"] == 2 and out["times"] == ["03:00", "05:00"] and out["provenance"] == OBSERVED
+
+
+def test_a_night_with_ble_unknown_gives_at_least_visits():
+    rows = whole_record()
+    a_night(rows)
+    put(rows, utc(1), utc(2), activity="SLEEP", room=None, prov="unknown")
+    out = compute(rows)["metrics"]["night_bathroom_visits"]
+    assert out["value"] == 0 and out["unobserved_share"] == round(60 / 450, 3) and out["note"].startswith("at least")
+
+
+# ---- time out of home ----
+
+def test_time_out_splits_ble_away_and_the_hall_rule():
+    rows = whole_record()
+    put(rows, utc(8), utc(9), room="away")                                   # BLE: away
+    put(rows, utc(9), utc(9, 30), room=LIKELY_OUT, prov=ESTIMATED, reading="likely_out")
+    put(rows, utc(9, 30), utc(10), room=None, prov="unknown", reading="last_seen_inside")
+    put(rows, utc(8), utc(9, 30), activity="OUT HOME", room="away")
+    put(rows, utc(9), utc(9, 30), activity="OUT HOME", room=LIKELY_OUT, prov=ESTIMATED, reading="likely_out")
+    out = compute(rows)["metrics"]["time_out_of_home"]
+    assert out["value"] == 90 and (out["observed_min"], out["estimated_min"]) == (60, 30)
+    assert out["provenance"] == "mixed" and out["unobserved_share"] == round(30 / 1440, 3)
+    assert out["cross_check"]["value"] == 90
+
+
+def test_a_house_gap_is_unobserved_even_if_the_room_was_away():
+    rows = whole_record()
+    put(rows, utc(8), utc(9), room="away", house_gap=True)
+    out = compute(rows)["metrics"]["time_out_of_home"]
+    assert out["value"] == 0 and out["unobserved_share"] == round(60 / 1440, 3)
+
+
+# ---- wristband ----
+
+def test_steps_are_the_bands_daily_count_and_active_minutes_the_placed_steps():
+    rows = whole_record(steps=0.0, bpm=60.0)
+    put(rows, utc(7), utc(7, 10), steps=100.0, bpm=90.0)                  # 10 placed minutes of 100 steps
+    rows[utc(7, 9)]["steps_counter"] = 1000.0
+    rows[utc(15)]["steps_counter"] = 4000.0                               # after a silence: not placed
+    m = compute(rows)["metrics"]
+    assert m["steps"]["value"] == 4000 and m["steps"]["as_of"] == "17:00"
+    assert m["active_minutes"]["value"] == 10 and "3000 steps" in m["active_minutes"]["note"]
+    assert m["heart_rate"]["min"] == 60.0 and m["heart_rate"]["max"] == 90.0
+
+
+def test_a_reset_during_the_day_adds_the_stretches():
+    rows = whole_record()
+    rows[utc(8)]["steps_counter"] = 2000.0
+    rows[utc(9)]["steps_counter"] = 50.0                                   # the band reset
+    rows[utc(12)]["steps_counter"] = 700.0
+    assert compute(rows)["metrics"]["steps"]["value"] == 2700
+
+
+def test_a_day_without_step_readings_is_not_zero_steps():
+    rows = whole_record(steps=0.0)                                        # the band alive (heart rate) only
+    m = compute(rows)["metrics"]
+    assert m["steps"]["value"] is None and "no step count" in m["steps"]["note"]
+    assert m["active_minutes"]["value"] is None and m["heart_rate"]["value"] == 70.0
+
+
+def test_only_the_midnight_reset_is_not_zero_steps():
+    rows = whole_record()
+    rows[DAY0]["steps_counter"] = 0.0                                     # the band's reset at 00:00 local
+    assert compute(rows)["metrics"]["steps"]["value"] is None
+
+
+def test_a_silent_band_at_home_is_unobserved_but_out_of_home_is_left_out():
+    rows = whole_record()
+    put(rows, utc(8), utc(9), band=False)                                  # at home, band silent
+    put(rows, utc(12), utc(14), band=False, room="away")                   # out, band silent
+    hr = compute(rows)["metrics"]["heart_rate"]
+    assert hr["unobserved_share"] == round(60 / (1440 - 120), 3)
+    assert "120 min out of home" in hr["note"]
+
+
+# ---- medication routine outcomes ----
+
+def test_medication_shows_the_routine_outcome():
+    rows = whole_record()
+    put(rows, utc(21), utc(21, 1), activity="TAKE MEDS")
+    occ = [{"routine_id": "user1-take-meds-2", "activity": "TAKE MEDS", "status": "raised", "confidence": "low",
+            "reasons": ["model unsure for 3 min"], "seen_later_at": None}]
+    m = compute(rows, occ)["metrics"]["medication"]
+    assert m["value"] == 1 and m["routines"][0]["status"] == "not confirmed"
+
+
+# ---- the debounced room (transition) ----
+
+def test_a_30_second_flicker_into_the_bathroom_is_not_a_visit(empty):
+    msgs = [clock(at(0)), ble(at(0), "user1", "bedroom"), clock(at(2)),
+            ble(at(2, 10), "user1", "bathroom"), ble(at(2, 40), "user1", "bedroom"), clock(at(6))]
+    _, outs = run(empty, msgs)
+    settled = [r.settled_room for o in outs for r in o.closed_minutes if r.user == "user1"]
+    assert "bathroom" not in settled and settled[-1] == "bedroom"
+
+
+def test_a_70_second_visit_counts_even_inside_one_minute_boundary(empty):
+    msgs = [clock(at(0)), ble(at(0), "user1", "bedroom"), clock(at(2)),
+            ble(at(2, 5), "user1", "bathroom"), ble(at(3, 15), "user1", "bedroom"), clock(at(6))]
+    _, outs = run(empty, msgs)
+    rows = [(r.minute, r.settled_room) for o in outs for r in o.closed_minutes if r.user == "user1"]
+    assert ("bathroom" in [s for _, s in rows])
+    assert rows[-1][1] == "bedroom"
+
+
+def test_leaving_needs_a_minute_elsewhere(empty):
+    msgs = [clock(at(0)), ble(at(0), "user1", "bathroom"), clock(at(2)),     # settled in the bathroom
+            ble(at(2, 10), "user1", "hallway"), ble(at(2, 30), "user1", "bathroom"), clock(at(5))]
+    _, outs = run(empty, msgs)
+    settled = [r.settled_room for o in outs for r in o.closed_minutes if r.user == "user1"]
+    assert settled[-1] == "bathroom" and "hallway" not in settled
+
+
+# ---- the daily store: coverage guard (D6) ----
+
+def test_a_lower_coverage_never_replaces_a_stored_day(tmp_path):
+    store = Store(tmp_path / "t.sqlite")
+    full = {"user": "user1", "date": "2022-06-10", "coverage": 1.0, "metrics": {"meals": {"value": 3}}}
+    part = {"user": "user1", "date": "2022-06-10", "coverage": 0.4, "metrics": {"meals": {"value": 1}}}
+    now = datetime(2022, 6, 11, tzinfo=timezone.utc)
+    assert store.put_daily(full, 1, now)
+    assert not store.put_daily(part, 2, now)
+    store.commit()
+    (got,) = daily_rows(store.path, "user1")
+    assert got["run_id"] == 1 and got["metrics"]["meals"]["value"] == 3
+    again = {**full, "metrics": {"meals": {"value": 2}}}
+    assert store.put_daily(again, 3, now)                                  # equal coverage replaces
+    store.commit()
+    assert daily_rows(store.path, "user1")[0]["run_id"] == 3
+
+
+def test_old_databases_get_the_new_ledger_column(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.sqlite"
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE ledger (run_id INTEGER NOT NULL, user TEXT NOT NULL, minute TEXT NOT NULL, room TEXT, "
+               "room_provenance TEXT, detection TEXT, reading TEXT, house_gap INTEGER, ambient_outage INTEGER, "
+               "band_alive INTEGER, steps REAL, bpm REAL, activity TEXT, model_activity TEXT, confidence REAL, "
+               "grp TEXT, status TEXT, warnings TEXT, PRIMARY KEY (run_id, user, minute))")
+    db.commit()
+    db.close()
+    Store(path)
+    cols = {r[1] for r in sqlite3.connect(path).execute("PRAGMA table_info(ledger)")}
+    assert "settled_room" in cols
+
+
+def test_settings_reach_the_rules():
+    r = M.MetricRules.from_settings({"metrics": {"sleep_min_run_min": 45, "active_steps_per_min": 80}})
+    assert r.sleep_min_run_min == 45 and r.active_steps_per_min == 80.0 and r.night_start_hour == 20
+
+
+def test_only_this_runs_routine_windows_reach_the_day(tmp_path):
+    store = Store(tmp_path / "t.sqlite")
+    q = ("INSERT INTO occurrences (routine_id, start, run_id, user, activity, status, reasons) "
+         "VALUES (?, ?, ?, 'user1', 'EAT', 'seen', '[]')")
+    store.conn.execute(q, ("user1-eat-1", "2022-06-10T03:56:00.000000Z", 1))      # an older run's routine
+    store.conn.execute(q, ("user1-eat-4", "2022-06-10T12:56:00.000000Z", 2))
+    got = store.occurrences(2, "user1", DAY0, DAY0 + timedelta(days=1))
+    assert [o["routine_id"] for o in got] == ["user1-eat-4"]

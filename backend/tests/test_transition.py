@@ -224,11 +224,19 @@ def test_stale_flags_are_cleared_when_an_outage_opens(empty, limits):
 
 # ---- wristband and the minute ledger ----
 
-def test_steps_count_a_band_reset_as_new_steps(empty):
+def test_steps_are_placed_only_after_a_recent_reading(empty):
+    # 100 -> 130 within a minute: 30 placed; the reset to 20 places nothing; the newest count is kept
     s, _ = run(started(empty), [steps(at(0.1), "user1", 100), steps(at(0.2), "user1", 130),
                                 steps(at(0.3), "user1", 20), clock(at(1))])
     row = [r for r in s.outputs.closed_minutes if r.user == "user1"][0]
-    assert row.steps == 30 + 20
+    assert row.steps == 30 and row.steps_counter == 20
+
+
+def test_a_rise_after_a_long_silence_is_not_placed_in_a_minute(empty):
+    s, outs = run(started(empty), [steps(at(0.1), "user1", 100), bpm(at(9.5), "user1", 70),
+                                   steps(at(10.1), "user1", 900), clock(at(11))])
+    row = [r for r in s.outputs.closed_minutes if r.user == "user1"][-1]
+    assert row.steps == 0 and row.steps_counter == 900
 
 
 def test_every_minute_closes_one_ledger_row_per_resident(empty):

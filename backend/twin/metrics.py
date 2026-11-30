@@ -1,0 +1,328 @@
+"""The daily care metrics: pure functions from ledger rows to one resident's day.
+
+A day is a Europe/Madrid calendar day (D5). Its night, 20:00 the evening before to 10:00 (settings),
+belongs to the morning's date. The rows come from the minute ledger (store.py), one per resident
+and simulated minute of one run: what the twin saw at the end of the minute (BLE room, hall-rule
+reading, house gap, wristband) and the model's estimate for that minute.
+
+Every metric is {value | None, unit, source, provenance, unobserved_share, note, ...}:
+
+  source            where the value comes from (the activity model, BLE, the wristband)
+  provenance        observed (from a message), estimated (inferred), or mixed (both, with the parts)
+  unobserved_share  the share of the metric's span the twin could not observe for that source,
+                    unrecorded minutes included. Missing data is never counted as 0: a count over a
+                    partly unobserved span is "at least", and a span with nothing observed is None.
+
+Sources (D7): sleep, meals and doses from the model (status ok only, never `model_activity` under
+UNKNOWN); time out of home from BLE (away = observed, the hall rule's likely out = estimated), with
+the model's OUT HOME as a cross-check; night bathroom visits from the debounced BLE room inside the
+model's sleep span; steps, active minutes and heart rate from the wristband.
+
+Nothing here reads the dataset's labels: validation (S5) runs these same functions on a ledger built
+from labels.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
+from statistics import mean
+
+from backend.twin.routines import LOCAL
+from backend.twin.state import AWAY, ESTIMATED, LIKELY_OUT, OBSERVED
+
+ONE_MIN = timedelta(minutes=1)
+UNOBSERVED_ML = "no sure estimate from the model (low confidence, no data, or not recorded)"
+
+
+@dataclass(frozen=True)
+class MetricRules:
+    night_start_hour: int = 20
+    night_end_hour: int = 10
+    sleep_merge_gap_min: int = 10
+    sleep_min_run_min: int = 30
+    sleep_edge_lookback_min: int = 30
+    meal_merge_gap_min: int = 15
+    meal_min_minutes: int = 5
+    meds_merge_gap_min: int = 5
+    meds_min_minutes: int = 1
+    active_steps_per_min: float = 60
+
+    @classmethod
+    def from_settings(cls, settings: dict) -> "MetricRules":
+        m = settings.get("metrics", {}) or {}
+        return cls(**{k: type(getattr(cls, k))(m[k]) for k in cls.__dataclass_fields__ if k in m})
+
+
+# ---- time ----
+
+def local_midnight(d: date) -> datetime:
+    return datetime.combine(d, time(0), tzinfo=LOCAL).astimezone(timezone.utc)
+
+
+def minutes(start: datetime, end: datetime) -> list[datetime]:
+    out, m = [], start
+    while m < end:
+        out.append(m)
+        m += ONE_MIN
+    return out
+
+
+def day_span(d: date) -> tuple[datetime, datetime]:
+    """The local calendar day, in UTC (23, 24 or 25 hours)."""
+    return local_midnight(d), local_midnight(d + timedelta(days=1))
+
+
+def night_span(d: date, rules: MetricRules) -> tuple[datetime, datetime]:
+    """The night that belongs to date d: night_start_hour of d-1 to night_end_hour of d, local."""
+    start = datetime.combine(d - timedelta(days=1), time(rules.night_start_hour), tzinfo=LOCAL)
+    end = datetime.combine(d, time(rules.night_end_hour), tzinfo=LOCAL)
+    return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+
+
+def rows_span(d: date, rules: MetricRules) -> tuple[datetime, datetime]:
+    """Every minute the metrics of date d read: its night and its day."""
+    return night_span(d, rules)[0], day_span(d)[1]
+
+
+def hhmm(t: datetime | None) -> str | None:
+    return None if t is None else t.astimezone(LOCAL).strftime("%H:%M")
+
+
+def iso(t: datetime | None) -> str | None:
+    return None if t is None else t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---- per-minute readings of a ledger row (a dict; None = minute not recorded) ----
+
+def ml_activity(row: dict | None) -> str | None:
+    """The activity the model shows for the minute, only if it is sure (status ok)."""
+    if row is None or row.get("status") != "ok":
+        return None
+    return row.get("activity")
+
+
+def whereabouts(row: dict | None) -> str:
+    """out_observed (BLE says away), out_estimated (hall rule: likely out), in (BLE places them in a
+    room), or unobserved (not recorded, house gap, unknown, last seen inside, BLE lost)."""
+    if row is None or row.get("house_gap"):
+        return "unobserved"
+    room, prov = row.get("room"), row.get("room_provenance")
+    if room == AWAY and prov == OBSERVED:
+        return "out_observed"
+    if room == LIKELY_OUT and prov == ESTIMATED:
+        return "out_estimated"
+    if room is not None and prov == OBSERVED:
+        return "in"
+    return "unobserved"
+
+
+def share(n: int, total: int) -> float:
+    return round(n / total, 3) if total else 1.0
+
+
+def metric(value, unit: str, source: str, provenance: str, unobserved: int, total: int, note: str | None = None,
+           **extra) -> dict:
+    s = share(unobserved, total)
+    if value is not None and s >= 1.0:
+        value, note = None, "not computable: nothing observed"
+    return {"value": value, "unit": unit, "source": source, "provenance": provenance, "unobserved_share": s,
+            "note": note, **extra}
+
+
+def at_least(n_unobserved: int) -> str | None:
+    return "at least: part of the day was unobserved" if n_unobserved else None
+
+
+# ---- episodes ----
+
+def runs(mins: list[datetime], hit, miss, merge_gap: int, min_len: int) -> list[tuple[datetime, datetime, int]]:
+    """Runs of minutes where hit(m) holds, as (first minute, end, hit minutes). A run ends after more
+    than merge_gap minutes where miss(m) holds; minutes neither hit nor miss (the model unsure, not
+    recorded) never break a run. Runs with fewer than min_len hit minutes are dropped."""
+    out, cur, gap = [], None, 0
+    for m in mins:
+        if hit(m):
+            if cur is None:
+                cur = [m, m + ONE_MIN, 0]
+            cur[1], cur[2], gap = m + ONE_MIN, cur[2] + 1, 0
+        elif cur is not None and miss(m):
+            gap += 1
+            if gap > merge_gap:
+                out.append(tuple(cur))
+                cur, gap = None, 0
+    if cur is not None:
+        out.append(tuple(cur))
+    return [r for r in out if r[2] >= min_len]
+
+
+# ---- the metrics ----
+
+def sleep(rows: dict, d: date, rules: MetricRules) -> tuple[dict, tuple | None]:
+    n0, n1 = night_span(d, rules)
+    night = minutes(n0, n1)
+    act = {m: ml_activity(rows.get(m)) for m in night}
+    rs = runs(night, lambda m: act[m] == "SLEEP", lambda m: act[m] not in (None, "SLEEP"),
+              rules.sleep_merge_gap_min, rules.sleep_min_run_min)
+    src = "activity model (SLEEP, status ok)"
+    unobs_night = sum(a is None for a in act.values())
+    if not rs:
+        return metric(None, "h", src, ESTIMATED, unobs_night, len(night),
+                      f"not computable: no sleep onset observed between {rules.night_start_hour:02d}:00 and "
+                      f"{rules.night_end_hour:02d}:00", onset=None, wake=None), None
+    onset, wake = rs[0][0], rs[-1][1]
+    look = timedelta(minutes=rules.sleep_edge_lookback_min)
+
+    def sure_between(a, b):
+        return any(ml_activity(rows.get(m)) not in (None, "SLEEP") for m in minutes(max(a, n0), min(b, n1)))
+
+    if not sure_between(onset - look, onset):
+        why = ("the night starts at the beginning of the recording" if onset == n0 or rows.get(onset - ONE_MIN) is None
+               else "the model was unsure before it")
+        return metric(None, "h", src, ESTIMATED, unobs_night, len(night),
+                      f"not computable: sleep onset not observed ({why})", onset=None, wake=None), None
+    note = None
+    if wake >= n1:
+        note = f"still asleep at {rules.night_end_hour:02d}:00: counted until then"
+    elif not sure_between(wake, wake + look):
+        return metric(None, "h", src, ESTIMATED, unobs_night, len(night),
+                      "not computable: final wake-up not observed (the model was unsure after it)",
+                      onset=hhmm(onset), wake=None), None
+    span = minutes(onset, wake)
+    slept = sum(act[m] == "SLEEP" for m in span)
+    unobs = sum(act[m] is None for m in span)
+    if unobs and note is None:
+        note = "at least: part of the night was unobserved"
+    return metric(round(slept / 60, 2), "h", src, ESTIMATED, unobs, len(span), note,
+                  onset=hhmm(onset), wake=hhmm(wake), onset_ts=iso(onset), wake_ts=iso(wake)), (onset, wake)
+
+
+def episodes(rows: dict, day: list[datetime], activity: str, merge_gap: int, min_len: int, unit: str,
+             src: str) -> dict:
+    act = {m: ml_activity(rows.get(m)) for m in day}
+    rs = runs(day, lambda m: act[m] == activity, lambda m: act[m] not in (None, activity), merge_gap, min_len)
+    unobs = sum(a is None for a in act.values())
+    return metric(len(rs), unit, src, ESTIMATED, unobs, len(day), at_least(unobs),
+                  times=[hhmm(a) for a, _, _ in rs], minutes=[n for _, _, n in rs])
+
+
+def bathroom_visits(rows: dict, span: tuple | None) -> dict:
+    src = "BLE (debounced room) in the model's sleep span"
+    if span is None:
+        return metric(None, "visits", src, OBSERVED, 1, 1, "not computable: no observed sleep onset and wake-up")
+    mins = minutes(*span)
+    visits, inside, unobs = [], False, 0
+    for m in mins:
+        row = rows.get(m)
+        if whereabouts(row) == "unobserved":
+            unobs += 1
+        here = row is not None and row.get("settled_room") == "bathroom" and not row.get("house_gap")
+        if here and not inside and m > span[0]:     # a visit already going on at onset is not a night visit
+            visits.append(m)
+        inside = here
+    note = "at least: BLE could not place them for part of the night" if unobs else None
+    return metric(len(visits), "visits", src, OBSERVED, unobs, len(mins), note, times=[hhmm(v) for v in visits])
+
+
+def time_out(rows: dict, day: list[datetime]) -> dict:
+    where = [whereabouts(rows.get(m)) for m in day]
+    obs, est = where.count("out_observed"), where.count("out_estimated")
+    unobs = where.count("unobserved")
+    model_out = sum(ml_activity(rows.get(m)) == "OUT HOME" for m in day)
+    prov = OBSERVED if not est else ESTIMATED if not obs else "mixed"
+    return metric(obs + est, "min", "BLE (away) + hall rule (likely out)", prov, unobs, len(day),
+                  at_least(unobs), observed_min=obs, estimated_min=est,
+                  cross_check={"source": "activity model (OUT HOME, status ok)", "value": model_out, "unit": "min"})
+
+
+def daily_steps(rows: dict, day: list[datetime]) -> tuple[float | None, datetime | None]:
+    """The band's own count for the day: it resets at local midnight, so the day's steps are its highest
+    reading, summed over the stretches between resets (a drop mid-day). None without any reading above
+    0: the band sends a 0 when it resets at midnight, which says nothing about the day."""
+    total, top, last = 0.0, None, None
+    for m in day:
+        c = (rows.get(m) or {}).get("steps_counter")
+        if c is None:
+            continue
+        if top is not None and c < top:          # the band reset: close the stretch
+            total += top
+            top = None
+        top = c if top is None else max(top, c)
+        last = m
+    return (None, None) if top is None or total + top == 0 else (total + top, last)
+
+
+def wristband(rows: dict, day: list[datetime], rules: MetricRules) -> dict:
+    """Steps, active minutes and heart rate. Unobserved: the band silent while the resident is not
+    known to be out. Minutes out of home without band data are left out of the span (noted)."""
+    alive, unobs, out_silent = [], 0, 0
+    for m in day:
+        row = rows.get(m)
+        if row is not None and row.get("band_alive"):
+            alive.append(row)
+        elif whereabouts(row) in ("out_observed", "out_estimated"):
+            out_silent += 1
+        else:
+            unobs += 1
+    total = len(day) - out_silent
+    src = "wristband"
+    note_out = f"{out_silent} min out of home without wristband data are not counted" if out_silent else None
+    steps, last = daily_steps(rows, day)
+    placed = [r["steps"] for r in alive if r.get("steps") is not None]
+    bpm = [r["bpm"] for r in alive if r.get("bpm") is not None]
+    if steps is None:
+        steps_m = metric(None, "steps", "wristband (its daily count)", OBSERVED, unobs, total,
+                         "not computable: no step count from the wristband this day (at most its midnight reset)")
+        active = metric(None, "min", src, OBSERVED, unobs, total, "not computable: no step count this day")
+    else:
+        steps_m = metric(round(steps), "steps", "wristband (its daily count)", OBSERVED, unobs, total,
+                         f"the band's count at {hhmm(last)}, its last reading of the day", as_of=hhmm(last))
+        unplaced = max(0, round(steps - sum(placed)))
+        active = metric(sum(s >= rules.active_steps_per_min for s in placed), "min", src, OBSERVED, unobs, total,
+                        f"{unplaced} steps came after a silence and could not be placed in a minute" if unplaced else None,
+                        rule=f">= {rules.active_steps_per_min:g} steps in the minute")
+    return {
+        "steps": steps_m,
+        "active_minutes": active,
+        "heart_rate": metric(round(mean(bpm), 1) if bpm else None, "bpm", src, OBSERVED, unobs, total,
+                             note_out if bpm else "no heart-rate reading",
+                             min=round(min(bpm), 1) if bpm else None, max=round(max(bpm), 1) if bpm else None),
+    }
+
+
+def routine_outcomes(occurrences: list[dict], activity: str) -> list[dict]:
+    """The alerts' judgement of the day's monitored windows of an activity (alerts.py): seen,
+    suppressed (unobserved) or raised."""
+    out = []
+    for o in occurrences:
+        if o.get("activity") != activity:
+            continue
+        status = {"seen": "confirmed", "raised": "not confirmed", "suppressed": "not evaluable"}.get(o["status"], o["status"])
+        if o.get("seen_later_at"):
+            status = "confirmed later"
+        out.append({"routine_id": o["routine_id"], "status": status, "confidence": o.get("confidence"),
+                    "reasons": o.get("reasons") or []})
+    return out
+
+
+def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), rules: MetricRules = MetricRules()) -> dict:
+    """One resident's metrics for local date d, from ledger rows of one run covering rows_span(d)
+    (rows outside it are ignored). Each row: minute (datetime, UTC), the ledger's columns."""
+    lo, hi = rows_span(d, rules)
+    rows = {r["minute"]: r for r in ledger if r.get("user", user) == user and lo <= r["minute"] < hi}
+    d0, d1 = day_span(d)
+    day = minutes(d0, d1)
+    recorded = sum(m in rows for m in day)
+    sleep_m, sleep_span = sleep(rows, d, rules)
+    meals = episodes(rows, day, "EAT", rules.meal_merge_gap_min, rules.meal_min_minutes, "meals",
+                     "activity model (EAT, status ok)")
+    meals["routines"] = routine_outcomes(list(occurrences), "EAT")
+    meds = episodes(rows, day, "TAKE MEDS", rules.meds_merge_gap_min, rules.meds_min_minutes, "doses",
+                    "activity model (TAKE MEDS, status ok)")
+    meds["routines"] = routine_outcomes(list(occurrences), "TAKE MEDS")
+    return {
+        "user": user, "date": d.isoformat(), "coverage": share(recorded, len(day)),
+        "day_minutes": len(day), "recorded_minutes": recorded,
+        "metrics": {"sleep": sleep_m, "night_bathroom_visits": bathroom_visits(rows, sleep_span),
+                    "meals": meals, "medication": meds, "time_out_of_home": time_out(rows, day),
+                    **wristband(rows, day, rules)},
+    }

@@ -30,6 +30,34 @@ alerts:
   # missing minutes count as unobserved.
   estimate_wait_s: 7200
 
+# The daily care metrics (backend/twin/metrics.py). Not alert rules: they do not change the rules version.
+metrics:
+  # A BLE room counts as entered only after BLE has placed the resident there for 60 s without a break,
+  # and as left only after 60 s elsewhere (D7): a 30-second flicker into the bathroom is not a visit.
+  room_debounce_s: 60
+  # The night of date D is 20:00 (D-1) to 10:00 (D) local time, so it belongs to the morning's date (D5).
+  night_start_hour: 20
+  night_end_hour: 10
+  # Sleep: runs of SLEEP minutes (status ok). A run is broken only by more than this many minutes the
+  # model shows as something else; minutes it is unsure about (or has no estimate for) do not break it.
+  sleep_merge_gap_min: 10
+  # A run counts as night sleep from this many SLEEP minutes on (filters a doze on the sofa).
+  sleep_min_run_min: 30
+  # Onset and final wake-up count as observed only if the model gave a sure estimate (status ok) within
+  # this many minutes before onset / after wake-up. Otherwise the night is "not computable", never 0.
+  sleep_edge_lookback_min: 30
+  # Meals: EAT minutes (status ok), merged across up to 15 minutes of something else; an episode needs
+  # 5 EAT minutes, the alerts' seen rule.
+  meal_merge_gap_min: 15
+  meal_min_minutes: 5
+  # Doses: TAKE MEDS minutes, merged across up to 5 minutes; one minute is a dose (the seen rule).
+  meds_merge_gap_min: 5
+  meds_min_minutes: 1
+  # An active minute: at least 60 steps in it (about one a second, a slow walk).
+  active_steps_per_min: 60
+  # How often (simulated minutes) the service recomputes the days it is recording.
+  refresh_every_min: 30
+
 service:
   # The dashboard gets at most this many state pushes per real second over the WebSocket.
   ws_pushes_per_s: 2

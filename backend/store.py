@@ -6,6 +6,10 @@
   health   every gap: house gap, ambient outage, a resident not detected, a stale sensor
   alerts   every alert, raised, resolved or closed (a replayed day replaces its alerts by id)
   occurrences  every judged routine window: seen, suppressed or raised
+  daily    one row per resident and local date: the care metrics (metrics.py) with the run they come
+           from and the share of the day that run recorded (coverage). A recomputed day replaces the
+           stored one only if its coverage is at least as high (D6), so a seek into the middle of a day
+           never overwrites the complete day a prefill recorded.
   truth    the dataset's labels (true_activity), for the validation view only. Nothing that feeds
            the state or the care metrics reads this table.
 
@@ -17,6 +21,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -45,12 +50,17 @@ CREATE TABLE IF NOT EXISTS occurrences (
   routine_id TEXT NOT NULL, start TEXT NOT NULL, run_id INTEGER, user TEXT, activity TEXT, level TEXT,
   deadline TEXT, status TEXT, seen INTEGER, seen_min INTEGER, confidence TEXT, reasons TEXT,
   evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (routine_id, start));
+CREATE TABLE IF NOT EXISTS daily (
+  user TEXT NOT NULL, date TEXT NOT NULL, run_id INTEGER NOT NULL, coverage REAL NOT NULL, computed_at TEXT,
+  metrics TEXT NOT NULL, PRIMARY KEY (user, date));
 CREATE TABLE IF NOT EXISTS truth (
   user TEXT NOT NULL, ts TEXT NOT NULL, activity TEXT, PRIMARY KEY (user, ts));
 """
 
 OBS_COLS = ["room", "room_provenance", "detection", "reading", "house_gap", "ambient_outage", "band_alive",
-            "steps", "bpm"]
+            "steps", "bpm", "settled_room", "steps_counter"]
+# columns added after a database could already exist (the volume twin-data keeps it): added on open
+MIGRATIONS = {"ledger": {"settled_room": "TEXT", "steps_counter": "REAL"}}
 EST_COLS = ["activity", "model_activity", "confidence", "grp", "status", "warnings"]
 
 
@@ -79,6 +89,9 @@ ALERTS = _upsert("alerts", ["id"], ALERT_COLS)
 OCC_COLS = ["run_id", "user", "activity", "level", "deadline", "status", "seen", "seen_min", "confidence", "reasons",
             "evaluated_at", "seen_later_at"]
 OCCURRENCES = _upsert("occurrences", ["routine_id", "start"], OCC_COLS)
+DAILY = ("INSERT INTO daily (user, date, run_id, coverage, computed_at, metrics) VALUES (?, ?, ?, ?, ?, ?) "
+         "ON CONFLICT (user, date) DO UPDATE SET run_id=excluded.run_id, coverage=excluded.coverage, "
+         "computed_at=excluded.computed_at, metrics=excluded.metrics WHERE excluded.coverage >= daily.coverage")
 HEALTH = _upsert("health", ["run_id", "kind", "user", "sensor", "start"], ["detected_at", "end_ts", "reading", "last_room"])
 
 
@@ -88,6 +101,11 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = connect(self.path)
         self.conn.executescript(SCHEMA)
+        for table, cols in MIGRATIONS.items():
+            have = {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            for col, kind in cols.items():
+                if col not in have:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
         self.conn.commit()
         self.lock = threading.Lock()
         self.pending = 0
@@ -105,7 +123,7 @@ class Store:
         if o.closed_minutes:
             c.executemany(LEDGER_OBS, [(r.run_id, r.user, iso(r.minute), r.room, r.room_provenance, r.detection,
                                         r.reading, int(r.house_gap), int(r.ambient_outage), int(r.band_alive),
-                                        r.steps, r.bpm) for r in o.closed_minutes])
+                                        r.steps, r.bpm, r.settled_room, r.steps_counter) for r in o.closed_minutes])
         if o.estimates:
             c.executemany(LEDGER_EST, [(run, u, iso(e.minute), e.activity, e.model_activity, e.confidence, e.group,
                                         e.status, json.dumps(list(e.warnings))) for u, e in o.estimates])
@@ -124,6 +142,25 @@ class Store:
                                          iso(x.evaluated_at), iso(x.seen_later_at)) for x in o.occurrences])
         self.pending += len(o.closed_minutes) + len(o.estimates) + len(gaps) + len(o.alerts) + int(o.new_run)
 
+    def ledger(self, run_id: int, user: str, start: datetime, end: datetime) -> list[dict]:
+        """The ledger rows of one run and resident with start <= minute < end, minute as a datetime."""
+        rows = self.conn.execute("SELECT * FROM ledger WHERE run_id = ? AND user = ? AND minute >= ? AND minute < ? "
+                                 "ORDER BY minute", (run_id, user, iso(start), iso(end))).fetchall()
+        return [{**dict(r), "minute": parse_ts(r["minute"])} for r in rows]
+
+    def occurrences(self, run_id: int, user: str, start: datetime, end: datetime) -> list[dict]:
+        """The routine windows of one run and resident judged so far, starting in [start, end)."""
+        rows = self.conn.execute("SELECT * FROM occurrences WHERE run_id = ? AND user = ? AND start >= ? AND start < ? "
+                                 "ORDER BY start", (run_id, user, iso(start), iso(end))).fetchall()
+        return [{**dict(r), "reasons": json.loads(r["reasons"] or "[]")} for r in rows]
+
+    def put_daily(self, row: dict, run_id: int, computed_at: datetime) -> bool:
+        """Store a day's metrics unless the stored row has a higher coverage. True if stored."""
+        cur = self.conn.execute(DAILY, (row["user"], row["date"], run_id, row["coverage"], iso(computed_at),
+                                        json.dumps(row)))
+        self.pending += 1
+        return cur.rowcount > 0
+
     def add_truth(self, user: str, ts: datetime, activity: str | None) -> None:
         """A true_activity message: validation only."""
         self.conn.execute("INSERT OR REPLACE INTO truth (user, ts, activity) VALUES (?, ?, ?)",
@@ -141,9 +178,25 @@ class Store:
         self.conn.close()
 
 
+def parse_ts(s: str) -> datetime:
+    return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc)
+
+
+def daily_rows(path: Path | str, user: str | None = None, start: str | None = None, end: str | None = None) -> list[dict]:
+    """Stored days (dates as YYYY-MM-DD, inclusive), oldest first, each with run_id and coverage."""
+    q, args = "SELECT * FROM daily WHERE 1=1", []
+    for cond, v in (("user = ?", user), ("date >= ?", start), ("date <= ?", end)):
+        if v is not None:
+            q += f" AND {cond}"
+            args.append(v)
+    with closing(connect(path, readonly=True)) as conn:
+        rows = conn.execute(q + " ORDER BY date, user", args).fetchall()
+    return [{**json.loads(r["metrics"]), "run_id": r["run_id"], "computed_at": r["computed_at"]} for r in rows]
+
+
 def recent_alerts(path: Path | str, limit: int = 20, status: str | None = None) -> list[dict]:
     """The newest alerts in the history (by when they were raised or resolved), for the dashboard."""
-    with connect(path, readonly=True) as conn:
+    with closing(connect(path, readonly=True)) as conn:
         q = "SELECT * FROM alerts" + (" WHERE status = ?" if status else "") + \
             " ORDER BY COALESCE(resolved_at, raised_at) DESC LIMIT ?"
         rows = conn.execute(q, ((status,) if status else ()) + (limit,)).fetchall()

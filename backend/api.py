@@ -4,6 +4,8 @@
   GET  /api/status    is the service up, is it connected, how many messages it has read
   GET  /api/limits    every limit the rules use, and where each comes from
   GET  /api/alerts    the active alerts, or the history (?status=resolved|closed|active, ?limit=)
+  GET  /api/metrics   the stored daily care metrics (?user=, ?start=, ?end= as YYYY-MM-DD), and this
+                      run's days so far (`live`, which the coverage guard may not have stored)
   WS   /ws            pushes the state whenever it changes (at most service.ws_pushes_per_s a second)
   GET  /              the dashboard (frontend/), times shown in Europe/Madrid
 """
@@ -17,7 +19,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 from backend.service import TwinService
-from backend.store import recent_alerts
+from backend.store import daily_rows, recent_alerts
 from backend.twin import views
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -44,6 +46,13 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
             return {"active": views.active_alerts(service.state), "recent": list(service.recent)}
         return {"alerts": recent_alerts(service.store.path, limit=limit, status=status)}
 
+    @app.get("/api/metrics", summary="Daily care metrics per resident and local date")
+    def metrics(user: str | None = None, start: str | None = None, end: str | None = None) -> dict:
+        live = [r for (u, d), r in sorted(service.live.items(), key=lambda kv: (kv[0][1], kv[0][0]))
+                if (user is None or u == user) and (start is None or d >= start) and (end is None or d <= end)]
+        return {"tz": "Europe/Madrid", "run_id": service.state.run_id, "version": service.metrics_version,
+                "days": daily_rows(service.store.path, user, start, end), "live": live}
+
     @app.websocket("/ws")
     async def ws(socket: WebSocket) -> None:
         await socket.accept()
@@ -53,7 +62,8 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
                 if service.version != seen:
                     seen = service.version
                     await socket.send_json({"type": "state", "state": views.state(service.state),
-                                            "recent_alerts": list(service.recent)})
+                                            "recent_alerts": list(service.recent),
+                                            "metrics_version": service.metrics_version})
                 await asyncio.sleep(1.0 / pushes_per_s)
         except (WebSocketDisconnect, RuntimeError):
             return

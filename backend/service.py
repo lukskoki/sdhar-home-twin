@@ -11,13 +11,15 @@ import queue
 import threading
 import time
 from collections import deque
+from datetime import timedelta
 
 from common.bus import Broker, Connection, Topics
 from backend.publish import Publisher
 from backend.store import Store
-from backend.twin import views
+from backend.twin import metrics, views
 from backend.twin.limits import Limits
 from backend.twin.messages import CLOCK, TRUE_ACTIVITY, parse
+from backend.twin.routines import LOCAL
 from backend.twin.state import Home, initial_state
 from backend.twin.transition import transition
 
@@ -25,8 +27,14 @@ log = logging.getLogger("backend")
 
 
 class TwinService:
-    def __init__(self, limits: Limits, store: Store, broker: Broker | None = None):
+    def __init__(self, limits: Limits, store: Store, broker: Broker | None = None, settings: dict | None = None):
         self.limits, self.store, self.broker = limits, store, broker
+        settings = settings or {}
+        self.rules = metrics.MetricRules.from_settings(settings)
+        self.refresh_every = timedelta(minutes=float(settings.get("metrics", {}).get("refresh_every_min", 30)))
+        self.last_refresh = None              # simulated time of the last metrics refresh
+        self.live: dict = {}                  # (user, date) -> the metrics of this run so far (unguarded)
+        self.metrics_version = 0              # +1 whenever a stored day changes: the dashboard refetches
         self.topics = broker.topics if broker is not None else Topics()
         self.state: Home = initial_state(limits, run_id=store.last_run_id())
         self.version = 0                    # +1 per applied message: the WebSocket pushes on change
@@ -59,8 +67,13 @@ class TwinService:
             self.store.add_truth(str(msg.payload["user"]), msg.ts, msg.payload.get("activity"))
             self.truth += 1
             return "truth"
-        new = transition(self.state, msg)
+        old = self.state
+        new = transition(old, msg)
         self.store.write(new)
+        if new.outputs.new_run and old.now is not None:
+            self.refresh_metrics(old)          # the old run's last minutes, before its days go stale
+            self.live = {}
+            self.last_refresh = None
         self.state = new
         self.version += 1
         for a in new.outputs.alerts:
@@ -70,9 +83,37 @@ class TwinService:
             self.publisher.after(new)
         if new.outputs.new_run:
             log.info("run %d starts at %s (day %s)", new.run_id, new.run_start, new.clock.get("day"))
+        if msg.kind == CLOCK and (self.last_refresh is None or new.now - self.last_refresh >= self.refresh_every):
+            self.refresh_metrics(new)
         if msg.kind == CLOCK or self.store.pending > 5000:
             self.store.commit(new)
         return msg.kind
+
+    def refresh_metrics(self, h: Home) -> list[dict]:
+        """Recompute the days this run is recording: today, and yesterday while its last estimates may
+        still arrive (alerts.estimate_wait_s). Each goes to the store's coverage guard (D6). Returns the
+        rows that were stored."""
+        self.last_refresh = h.now
+        wait = timedelta(seconds=self.limits.estimate_wait_s) + self.refresh_every
+        dates = sorted({(h.now - wait).astimezone(LOCAL).date(), h.now.astimezone(LOCAL).date()})
+        stored = []
+        for d in dates:
+            lo, hi = metrics.rows_span(d, self.rules)
+            if hi <= h.run_start:
+                continue
+            d0, d1 = metrics.day_span(d)
+            for user in h.residents:
+                row = metrics.daily(user, d, self.store.ledger(h.run_id, user, lo, hi),
+                                    self.store.occurrences(h.run_id, user, d0, d1), self.rules)
+                row["run_id"] = h.run_id
+                self.live[(user, row["date"])] = row
+                if self.store.put_daily(row, h.run_id, h.now):
+                    stored.append(row)
+        if stored:
+            self.metrics_version += 1
+            if self.publisher is not None and self.conn.connected.is_set():
+                self.publisher.metrics(stored)
+        return stored
 
     def _work(self) -> None:
         while True:

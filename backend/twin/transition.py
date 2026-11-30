@@ -35,6 +35,7 @@ from backend.twin.state import (AWAY, ESTIMATED, INDOOR_ROOMS, OBSERVED, ONE_MIN
                                 Home, LedgerRow, Outputs, Value, floor_minute, initial_state)
 
 STATE_TEXT_TYPES = ("contact", "movement", "vibration")
+STEPS_PLACE_S = 120.0     # a step-count rise is placed in a minute only if the previous reading is this recent
 
 
 class Tx:
@@ -128,10 +129,20 @@ def advance_to(tx: Tx, t: datetime) -> None:
     fidelity.advance_time(tx, t)
 
 
+def settle_room(tx: Tx, user: str, t: datetime) -> None:
+    """The candidate room becomes the settled one once BLE has held it for room_debounce_s."""
+    r = tx.h.residents[user]
+    if r.candidate_room is not None and fidelity.seconds(t, r.candidate_since) >= tx.h.limits.room_debounce_s:
+        w = tx.resident(user)
+        w.settled_room, w.candidate_room, w.candidate_since = w.candidate_room, None, None
+
+
 def close_minute(tx: Tx, minute: datetime) -> None:
     """One ledger row per resident: the state at the end of `minute`; the wristband's per-minute
     sums start again. The ledger is what the care metrics are computed from."""
     h = tx.h
+    for user in h.residents:
+        settle_room(tx, user, minute)
     for user, r in h.residents.items():
         band = r.band
         alive = band.last_ts is not None and fidelity.seconds(minute, band.last_ts) < h.limits.band_silent_s
@@ -140,9 +151,11 @@ def close_minute(tx: Tx, minute: datetime) -> None:
             detection=r.detection, reading=r.not_detected.reading if r.not_detected else None,
             house_gap=h.house_gap is not None, ambient_outage=h.ambient_outage is not None, band_alive=alive,
             steps=band.minute_steps if alive else None,
-            bpm=band.minute_bpm_sum / band.minute_bpm_n if band.minute_bpm_n else None))
-        if band.minute_steps or band.minute_bpm_n:
-            tx.resident(user).band = replace(band, minute_steps=0.0, minute_bpm_sum=0.0, minute_bpm_n=0)
+            bpm=band.minute_bpm_sum / band.minute_bpm_n if band.minute_bpm_n else None,
+            steps_counter=band.minute_counter, settled_room=r.settled_room))
+        if band.minute_steps or band.minute_bpm_n or band.minute_counter is not None:
+            tx.resident(user).band = replace(band, minute_steps=0.0, minute_bpm_sum=0.0, minute_bpm_n=0,
+                                             minute_counter=None)
 
 
 def end_house_gap(tx: Tx, t: datetime) -> None:
@@ -200,6 +213,11 @@ def apply_location(tx: Tx, msg: Msg) -> None:
         r.location = Value(room, OBSERVED, t)
         r.last_known_room = r.location
         r.last_room = room
+        settle_room(tx, user, t)            # the room held so far may already count, before it changes
+        if room == r.settled_room:
+            r.candidate_room = r.candidate_since = None
+        elif room != r.candidate_room:
+            r.candidate_room, r.candidate_since = room, t
     else:                                   # the tag was seen, but in no known room
         r.location = Value(None, UNKNOWN, t)
 
@@ -216,10 +234,15 @@ def apply_band(tx: Tx, msg: Msg) -> None:
             band = replace(band, bpm=Value(v, OBSERVED, t), minute_bpm_sum=band.minute_bpm_sum + v,
                            minute_bpm_n=band.minute_bpm_n + 1)
         else:
-            prev = band.steps_counter
-            # a count below the previous one means the band reset: the new count is all new steps
-            delta = 0.0 if prev is None else (v - prev if v >= prev else v)
-            band = replace(band, steps_counter=v, minute_steps=band.minute_steps + delta)
+            # The count is the band's daily total; readings come only while the resident moves. A rise
+            # is placed in this minute only if the previous reading is at most STEPS_PLACE_S old: after a
+            # longer silence (out of home, the band off) the steps happened at some unknown time. The
+            # day's total comes from the count itself (metrics.py), not from these placed steps.
+            prev, prev_ts = band.steps_counter, band.steps_ts
+            placed = (v - prev if prev is not None and v >= prev and prev_ts is not None
+                      and fidelity.seconds(t, prev_ts) <= STEPS_PLACE_S else 0.0)
+            band = replace(band, steps_counter=v, steps_ts=t, minute_steps=band.minute_steps + placed,
+                           minute_counter=v)
     r.band = band
 
 

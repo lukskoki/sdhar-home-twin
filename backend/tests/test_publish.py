@@ -106,3 +106,12 @@ def test_alerts_are_stored_and_listed(tmp_path, limits):
     import sqlite3
     occ = sqlite3.connect(service.store.path).execute("SELECT routine_id, status FROM occurrences").fetchall()
     assert ("user1-eat-1", "raised") in occ
+
+
+def test_each_stored_day_is_one_retained_metrics_message():
+    from backend.publish import TwinTopics, metrics_messages
+    rows = [{"user": "user1", "date": "2022-06-10", "coverage": 1.0, "metrics": {}},
+            {"user": "user2", "date": "2022-06-10", "coverage": 0.5, "metrics": {}}]
+    out = metrics_messages(rows, TwinTopics("home"))
+    assert [(t, r) for t, _, r in out] == [("home/twin/metrics/user1/2022-06-10", True),
+                                           ("home/twin/metrics/user2/2022-06-10", True)]

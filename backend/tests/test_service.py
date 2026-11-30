@@ -77,3 +77,34 @@ def test_api_serves_state_status_and_limits(service):
 def test_a_bad_message_raises_for_the_worker_to_count(service):
     with pytest.raises((ValueError, KeyError, TypeError)):
         service.handle("home/replay/clock", "not json")
+
+
+def test_metrics_are_stored_per_local_day_and_served(service):
+    feed(service)
+    service.refresh_metrics(service.state)
+    service.store.commit()
+    client = TestClient(create_app(service))
+    body = client.get("/api/metrics", params={"user": "user1"}).json()
+    (day,) = body["days"]
+    assert day["date"] == "2022-06-10" and day["run_id"] == service.state.run_id
+    assert day["coverage"] == round(3 / 1440, 3)
+    assert day["metrics"]["meals"]["value"] == 0 and day["metrics"]["meals"]["note"].startswith("at least")
+    assert [r["date"] for r in body["live"]] == ["2022-06-10"]
+    assert service.metrics_version >= 1
+
+
+def test_metrics_without_labels_are_the_same(service, tmp_path, limits):
+    feed(service)
+    other = TwinService(limits, Store(tmp_path / "other.sqlite"))
+    feed(other, labels=False)
+    a, b = service.refresh_metrics(service.state), other.refresh_metrics(other.state)
+    assert a == b and a
+
+
+def test_a_new_run_stores_the_old_runs_days_first(service):
+    feed(service)
+    service.handle("home/replay/clock", json.dumps({"sim_ts": iso(at(-60)), "speed": 60, "day": 49}))   # seek back
+    assert service.state.run_id == 2
+    service.store.commit()
+    from backend.store import daily_rows
+    assert [d["run_id"] for d in daily_rows(service.store.path, "user1")] == [1]

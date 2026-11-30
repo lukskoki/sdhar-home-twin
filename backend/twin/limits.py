@@ -59,6 +59,7 @@ class Limits:
     routines: tuple = ()                         # backend.twin.routines.Routine, learned on days 1-40
     grace_s: float = 3600.0                      # an occurrence's deadline = window end + grace
     estimate_wait_s: float = 7200.0              # judge an occurrence without estimates after this
+    room_debounce_s: float = 60.0                # a BLE room counts as entered (or left) after this long
     model_version: str | None = None
     sources: dict[str, str] = field(default_factory=dict)   # limit -> where it comes from (API, docs)
 
@@ -100,6 +101,7 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
         routines=routines_from_dicts(baselines.get("routines", [])),
         grace_s=float(alerts.get("grace_s", 3600)),
         estimate_wait_s=float(alerts.get("estimate_wait_s", 7200)),
+        room_debounce_s=float(settings.get("metrics", {}).get("room_debounce_s", 60)),
         model_version=meta.get("version"),
         sources={
             "house_gap_s": "ml/model/meta.json stale.all_min (the model's 'no data')",
@@ -111,6 +113,7 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
             "exit_room": "backend/config/settings.yaml",
             "routines": f"backend/config/baselines.json, learned on days {baselines['learned_on_days']}",
             "grace_s": "backend/config/settings.yaml", "estimate_wait_s": "backend/config/settings.yaml",
+            "room_debounce_s": "backend/config/settings.yaml",
         })
 
 

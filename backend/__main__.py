@@ -35,7 +35,7 @@ def main() -> None:
              lim.model_version, lim.sources["not_detected_s"].split("days ")[-1])
     store = Store(Path(os.environ.get("BACKEND_DB") or DATA_DIR / "twin.sqlite"))
     broker = Broker.from_env()
-    service = TwinService(lim, store, broker if broker.host else None).start()
+    service = TwinService(lim, store, broker if broker.host else None, settings).start()
     if not broker.host:
         log.info("MQTT_HOST is not set: no input")
     port = int(os.environ.get("BACKEND_PORT", "8020"))
