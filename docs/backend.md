@@ -6,9 +6,9 @@ dashboard and a REST/WebSocket API on port 8020. It is the `backend` service of
 [docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the dashboard
 in [frontend/](../frontend).
 
-Status: slices S1-S3 of 5 are done: the state, data quality, the "now" tiles, alerts, the
-`home/twin/...` MQTT contract, and the daily care metrics with their prefill. Coming next: S4 trends,
-S5 validation.
+Status: slices S1-S4 of 5 are done: the state, data quality, the "now" tiles, alerts, the
+`home/twin/...` MQTT contract, the daily care metrics with their prefill, and the trends. Coming
+next: S5 validation.
 
 ## Start and look
 
@@ -21,7 +21,7 @@ docker compose run --rm prefill     # before a demo: play days 48-62 once at 360
 
 The prefill asks the replay to play all its days once, fast, then puts the replay back to the day,
 speed and pause it had. The model service and the backend must be running. Afterwards the daily
-panel has every day; a later seek into the middle of a day never overwrites a complete day (the
+panel and the trends have every day; a later seek into the middle of a day never overwrites a complete day (the
 coverage guard below).
 
 | Request | Answer |
@@ -243,6 +243,29 @@ says when the current run has recorded less of it.
 
 Each metric's rule is in `backend/config/settings.yaml` (`metrics:`), with its reason. These are not
 alert rules, so they don't change the rules version.
+
+## Trends
+
+The "Trends" panel draws the stored days (the same `GET /api/metrics` rows as the daily panel), one
+small chart per metric: sleep, night bathroom visits, meals, medication, time out of home, steps and
+heart rate (the day's mean). Both residents share a chart, each with a fixed colour (user1 blue,
+user2 orange), a direct label at the line's end and one legend for the panel. Each metric has its
+own chart and unit, never a second axis.
+
+| On the chart | Means |
+|---|---|
+| filled point | a well-observed day: the run recorded at least 90 % of it, and less than 10 % of the metric's span was unobserved |
+| hollow point, dashed line into it | a partly observed day: the value may be "at least" (the tooltip and table give the unobserved share and the note) |
+| gap in the line | the twin could not compute the metric that day (no observed sleep onset, no step count, ...), or more than half of its span was unobserved: never drawn as 0. The table still lists such a value as "mostly unobserved". Without this rule the replay's last two hours (24 June, 8 % of the day) showed as a drop to 0 meals and 0 h out of home |
+
+Hovering a date lists both residents with the value, the unobserved share and the note. Every chart
+has a "Table" with all days, the text alternative to the chart. Fifteen replay days only show the
+principle: a trend a carer can act on needs months, and the panel says so.
+
+Chart.js 4.6.2 is vendored in `frontend/vendor/` with its MIT license and a README naming its source
+and checksum (D4); there is still no build step. The two series colours are the dataviz reference
+palette's slots 1 and 2, checked with its validator in light and dark mode: both pass; orange on
+white is below 3:1 contrast, which the direct labels and the tables make up for.
 
 ## History (SQLite, volume `twin-data`)
 

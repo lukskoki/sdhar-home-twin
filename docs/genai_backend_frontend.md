@@ -277,3 +277,49 @@ debounce; source and provenance shown everywhere).
 | `docker compose run --rm prefill` again, on the rebuilt backend | Claude | 377 s, 15 dates at >= 90 % (9-23 June). The first day has `short_history_minutes` 240 (02:00-06:00 Madrid, the run's first 240 min), every later day 0; no day has `active_minutes`; `/api/limits` gives the 240 min fallback with its source |
 
 
+## Session 1, continued: 30 Nov 2026, slice S4 (trends)
+
+### What Alex decided (earlier, applied here)
+- D4: an own static page, Chart.js vendored with its license, no build step; F3 = one line per
+  metric over the replay days, low-coverage days drawn hollow, a note that 15 days only show the
+  principle.
+
+### What Claude did
+- Downloaded Chart.js 4.6.2 from the npm registry, checked the tarball's sha512 against the
+  registry's, and copied `dist/chart.umd.min.js` (212 KB, unchanged) and its MIT license to
+  `frontend/vendor/`, with a README naming source and checksum.
+- `frontend/trends.js`: one small chart per metric (sleep, night bathroom visits, meals, medication,
+  time out of home in hours, steps, heart rate as the day's mean), both residents per chart, from
+  the stored days the daily panel already loads (no new API).
+- Followed the dataviz method: one axis per chart (different units never share one), a fixed colour
+  per resident (palette slots 1 and 2, validated in light and dark), 2 px lines, 8 px points, a
+  direct label at each line's end in text ink, one legend for the panel, a hover listing both
+  residents with a hairline at the date, and a table per chart as the text alternative. Dark mode
+  uses its own steps and redraws when the system theme changes.
+
+### Choices Claude made in S4 (for Alex to review)
+1. **"Hollow" covers the metric's unobserved share too, not only the day's coverage.** A point is
+   filled only if the run recorded >= 90 % of the day *and* < 10 % of the metric's span was
+   unobserved. Otherwise a meal count of "at least 2" on a day with 30 % unobserved time would look
+   as solid as a complete one. The line into a hollow point is dashed.
+2. **Both residents in one chart per metric** (7 charts), rather than a resident picker. The colours
+   follow the resident everywhere; a carer comparing a resident with themselves reads one line.
+3. **Time out of home in hours, heart rate as the day's mean** (min and max stay in the daily panel
+   and the table), and the heart-rate axis does not start at 0; the count and duration axes do.
+4. **Days not computable are gaps**, and the hover skips a resident whose day is a gap (Chart.js
+   does); the table lists the reason for every day.
+5. **A value more than half unobserved is a gap in the chart** (the table keeps it, marked "mostly
+   unobserved"). Found in the screenshot: the replay's last two hours, 24 June 00:00-02:00 Madrid
+   (8 % of the day), drew hollow points at 0 meals, 0 doses and 0 h out of home, which still read as a
+   drop. The 50 % threshold has no data behind it; it is in `trends.js` (`MOSTLY_UNOBSERVED`).
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| Chart.js tarball against the npm registry's sha512 | Claude | equal; `chart.umd.min.js` 212 KB, unchanged |
+| Series colours with the dataviz validator (light on #ffffff, dark on #191919) | Claude | all checks pass in both modes; orange on white is 2.88:1 (warn), covered by direct labels and the tables |
+| The page in Chrome (headless, against the running stack after the prefill), dark, light and 760 px wide | Claude | the 7 charts render with lines, filled and hollow points, gaps, end labels and the panel legend; the tables and each chart's text description (`aria-label`) checked in the DOM. **Found an S3 bug:** the daily tables overflowed their tiles, cutting off the "Unobserved" column (the earlier check without a browser could not see layout). Fixed with fixed column widths; checked at 1320 and 760 px |
+| Hover tooltips and the crosshair | Claude | not checked: a headless screenshot cannot hover |
+| `python -m pytest backend/tests` | Claude | 132 passed, 1 skipped (S4 changes no Python) |
+| The panel by eye, hover, and choices 1-5 | Alex | to do |
+

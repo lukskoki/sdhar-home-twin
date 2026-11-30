@@ -126,15 +126,44 @@ table.sensors tr.stale td { background: var(--surface-0); }
   border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
 .day-picker button { cursor: pointer; min-width: 32px; }
 .day-picker button:disabled { opacity: .4; cursor: default; }
-table.metrics { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.metrics { border-collapse: collapse; width: 100%; font-size: 14px; table-layout: fixed; }
+table.metrics col.k { width: 22%; } table.metrics col.v { width: 38%; }
+table.metrics col.s { width: 24%; } table.metrics col.u { width: 16%; }
+.tile { min-width: 0; }
 table.metrics th, table.metrics td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 table.metrics th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
-table.metrics td.v { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.metrics td.v { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
 table.metrics td.v.none { font-weight: 400; color: var(--text-secondary); }
 table.metrics .sub { display: block; font-weight: 400; font-size: 12px; color: var(--text-secondary); white-space: normal; }
-.unobs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
-.unobs .bar { flex: 0 0 56px; height: 6px; border-radius: 3px; background: var(--est-bg); overflow: hidden; }
+.unobs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--text-secondary); }
+.unobs .bar { flex: 1 1 32px; max-width: 56px; min-width: 24px; height: 6px; border-radius: 3px; background: var(--est-bg); overflow: hidden; }
 .unobs .bar > span { display: block; height: 100%; background: var(--text-secondary); }
 .day-meta { font-size: 13px; color: var(--text-secondary); margin: -4px 0 8px; }
 .chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--border); margin: 2px 4px 0 0; }
 .chip.raised { border-color: var(--warning); }
+
+/* Trends (trends.js): one chart per metric, both residents. Series colours = categorical slots 1, 2. */
+:root { --series-1: #257de0; --series-2: #f47230; }
+@media (prefers-color-scheme: dark) { :root { --series-1: #338ced; --series-2: #e76624; } }
+.trend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.trend { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px 8px; min-width: 0; }
+.trend figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.trend figcaption .t { font-weight: 600; font-size: 14px; }
+.trend figcaption .u { font-size: 12px; color: var(--text-secondary); }
+.trend .canvas-wrap { position: relative; height: 170px; }
+.trend details { margin-top: 4px; font-size: 12px; }
+.trend summary { cursor: pointer; color: var(--text-secondary); }
+table.trend-table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.trend-table th, table.trend-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.trend-table th { color: var(--text-secondary); font-weight: 600; }
+table.trend-table td.none { color: var(--text-secondary); }
+table.trend-table .sub { color: var(--text-secondary); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 12px; color: var(--text-secondary); }
+.legend .key { display: inline-flex; align-items: center; gap: 6px; }
+.legend .swatch { width: 16px; height: 2px; border-radius: 1px; }
+.legend .swatch.s1 { background: var(--series-1); }
+.legend .swatch.s2 { background: var(--series-2); }
+.legend .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); border: 2px solid var(--text-secondary); }
+.legend .pt.hollow { background: var(--surface-1); }
+.legend .gapline { width: 22px; height: 2px; background: linear-gradient(90deg, var(--text-secondary) 0 7px, transparent 7px 15px, var(--text-secondary) 15px); }
+

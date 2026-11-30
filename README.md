@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 3 of 5) |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 4 of 5) |
 
 ## Quick start
 

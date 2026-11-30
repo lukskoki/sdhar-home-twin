@@ -1,5 +1,6 @@
 // The dashboard: one WebSocket to the backend (/ws), which pushes the twin's state whenever it
-// changes. Times arrive in UTC and are shown in Europe/Madrid. No build step, no dependencies.
+// changes. Times arrive in UTC and are shown in Europe/Madrid. No build step; the only library is
+// Chart.js for the trends (vendor/, used by trends.js).
 "use strict";
 
 const TZ = "Europe/Madrid";
@@ -211,7 +212,7 @@ function dailyCard(user, row, live) {
   return `<article class="tile">
     <h3><span>${esc(user)}</span><span class="small">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
     <p class="day-meta">run ${row.run_id}${liveNote}${shortHistory(row)}</p>
-    <table class="metrics"><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
+    <table class="metrics"><colgroup><col class="k"><col class="v"><col class="s"><col class="u"></colgroup><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
       <th scope="col">Unobserved</th></tr></thead>
     <tbody>${METRICS.map(([k, label]) => row.metrics[k] ? metricRow(k, label, row.metrics[k]) : "").join("")}</tbody></table>
   </article>`;
@@ -243,6 +244,7 @@ function renderDaily() {
 function loadDaily() {
   fetch("/api/metrics").then((r) => r.json()).then((b) => {
     daily.days = b.days; daily.live = b.live; renderDaily();
+    if (typeof renderTrends === "function") renderTrends(daily.days);
   }).catch(() => {});
 }
 
