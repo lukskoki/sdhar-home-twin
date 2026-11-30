@@ -150,6 +150,28 @@ is no score, so nothing can be read as a probability. An alert the twin could no
 raised. A routine alert resolves when the activity is seen later, and otherwise expires when the next
 day's window opens. A data alert resolves when its gap ends. A seek or loop closes every alert.
 
+`home/twin/metrics/{user}/{date}`, retained, whenever the stored day changes (`date` is the Madrid
+calendar date; the night 20:00-10:00 belongs to the morning's date). The full table of metrics is in
+[backend.md](backend.md#daily-care-metrics):
+
+```json
+{"user": "user2", "date": "2022-06-14", "coverage": 1.0, "day_minutes": 1440, "recorded_minutes": 1440, "run_id": 21,
+ "metrics": {
+   "sleep": {"value": 9.87, "unit": "h", "source": "activity model (SLEEP, status ok)", "provenance": "estimated",
+             "unobserved_share": 0.0, "note": "still asleep at 10:00: counted until then", "onset": "00:06", "wake": "10:00", "...": "..."},
+   "meals": {"value": 1, "unit": "meals", "provenance": "estimated", "unobserved_share": 0.121,
+             "note": "at least: part of the day was unobserved", "times": ["20:54"], "minutes": [62],
+             "routines": [{"routine_id": "user2-eat-1", "status": "not confirmed", "confidence": "low", "reasons": ["model unsure for 27 min"]},
+                          {"routine_id": "user2-eat-3", "status": "confirmed", "confidence": null, "reasons": []}], "...": "..."},
+   "time_out_of_home": {"value": 210, "unit": "min", "provenance": "mixed", "unobserved_share": 0.0, "observed_min": 34, "estimated_min": 176,
+                        "cross_check": {"source": "activity model (OUT HOME, status ok)", "value": 236, "unit": "min"}, "...": "..."},
+   "...": "night_bathroom_visits, medication, steps, active_minutes, heart_rate"}}
+```
+
+A day is replaced only by a recomputation that recorded at least as much of it (`coverage`), so a
+seek into the middle of a day never overwrites a complete one. `value` is `null` when the twin could
+not compute it (`note` says why). It is never 0 for missing data.
+
 ## ml/model/meta.json as an interface
 
 The backend reads its limits from `ml/model/meta.json` at startup and copies none of them, so the

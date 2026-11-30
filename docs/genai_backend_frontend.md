@@ -172,3 +172,64 @@ at during S2. The 13 June false alert is part of those days.
 | Days 41-47, rules `afde6e4ed388` ([report](../backend/reports/alerts_validation_afde6e4ed388.md)) | Claude | 34 windows: 25 confirmed (4 not in the labels), 7 suppressed (all "likely out"), 2 raised (low), **0 false alerts**, 2 correct alerts, 1 miss at home. Identical to `07f01d08498f` minus user1's breakfast (7 windows: 1 confirmed, 6 suppressed) |
 | `python -m pytest backend/tests` | Claude | 92 passed, 1 skipped |
 | The new rule and its results | Alex | to do |
+
+## Session 1, continued: 30 Nov 2026, slice S3 (daily care metrics, prefill, metrics panel)
+
+### What Alex decided (earlier, applied here)
+D5 (Madrid calendar day; the night 20:00-10:00 belongs to the morning's date; "not computable", never
+0), D6 (daily rows by resident and local date with run and coverage; replaced only by a coverage at
+least as high; a prefill command), D7 (sources per metric; time out of home from BLE away plus the
+hall rule, the model's OUT HOME only as a cross-check; bathroom visits from BLE with a 1-minute
+debounce; source and provenance shown everywhere).
+
+### What Claude did
+- The debounced room in the transition: a BLE room becomes the "settled" one after 60 s without a
+  break, and is left after 60 s elsewhere; checked when the room changes and at every minute mark, so
+  a 70-second visit between two minute marks still counts. The ledger records it (`settled_room`);
+  existing databases get the column on start.
+- `backend/twin/metrics.py`: pure functions from ledger rows to a resident's day: sleep (onset,
+  final wake-up, hours), night bathroom visits, meals, medication (with the alerts' judgement of the
+  usual window), time out of home (observed and estimated parts, the model's OUT HOME as a cross-check),
+  steps, active minutes and heart rate. Each has source, provenance, unobserved share and a note.
+- The `daily` table with the coverage guard (an SQL upsert that only replaces when the new coverage
+  is at least the old). The service recomputes today and yesterday every 30 simulated minutes, and
+  the old run's days once more when a run ends.
+- `GET /api/metrics`, `metrics_version` on the WebSocket, `home/twin/metrics/{user}/{date}` (retained).
+- `backend/prefill.py` and `docker compose run --rm prefill`: plays the replay's days once at 3600×,
+  then puts the replay back.
+- The "Daily care" panel: a day picker, one table per resident, each value with its source, a
+  provenance badge, an unobserved-share bar, and its note ("at least", "not computable: ...").
+- Tests: `backend/tests/test_metrics.py` (no data is never 0, the Madrid day across 22:00 UTC, sleep
+  onset and wake-up, unsure minutes, a night without an observed onset, a recording that starts asleep,
+  bathroom visits only inside the sleep span, the 30-second flicker, the 70-second visit, leaving
+  needs a minute elsewhere, time out split, house gap, the wristband out of home, the coverage guard,
+  the migration), and service/API/publish tests (the days with and without labels are identical).
+
+### Choices Claude made in S3 (for Alex to review)
+1. **Sleep onset and wake-up must be seen.** The model must have given a sure estimate within 30
+   minutes before onset (and after wake-up); otherwise the night is "not computable". Without this, a
+   recording that starts at midnight while the resident sleeps would report onset 00:00.
+2. **Minutes the model is unsure about never break a sleep run or a meal**, but they count as
+   unobserved. The same principle as the alerts: uncertain is not "awake".
+3. **A sleep run needs 30 SLEEP minutes**, so an evening doze from 20:00 counts as onset only if it
+   lasts 30 min. The night is the first to the last such run.
+4. **Out of home without wristband data** is left out of the wristband's span instead of counting as
+   unobserved: the band may only report at home. The note says how many minutes.
+5. **Active minute = at least 60 steps placed in the minute** (a slow walk). No data behind it; in
+   settings. With this band it is a weak metric: readings come about once a minute with a median of
+   about 17 steps, so most days have 0-8 active minutes. Keep, change the threshold, or drop it?
+6. **Steps from the band's daily count** (found while checking the prefill, see below).
+7. **Not done from the plan:** the count of minutes with the model's "short history" warning (it
+   would parse the model's sentences, which the twin never does), and the medicine drawer (c2) as
+   supporting evidence for doses.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 124 passed, 1 skipped |
+| `docker compose run --rm prefill` (days 48-62 at 3600×) | Claude | 377 s; 32 resident-days stored, 15 dates at >= 90 % coverage (9-23 June). The first date has 92 %: the replay starts at midnight UTC, 02:00 in Madrid. Replay back at day 53, 60×, as before |
+| The first prefill's numbers, by hand | Claude | **Found a bug: "0 steps" on days without step data.** user1 had heart rate all day on 15 June but no step reading, and showed 0 steps. The raw data showed why: the counter is a daily count that resets at local midnight and only sends while the resident moves, and a jump after days of silence (user1, 14 June: 7,925 after 4.7 days) was booked as one minute's steps. Fixed: steps = the band's daily count; a difference is placed in a minute only after a reading at most 2 min old; a day without a reading above 0 is "not computable" |
+| Steps against the raw counter | Claude | after the fix, the stored steps equal the counter's daily maximum (pandas on the replay's events, Madrid dates) for all 30 complete resident-days; 0 mismatches |
+| **Found a second bug:** routine outcomes of older runs | Claude | the meal row listed windows of earlier runs, including user1's breakfast from before it was unmonitored. Fixed: only the run's own windows (test added) |
+| The panel rendered from the stored days | Claude | the browser extension was not connected, so app.js ran under macOS's JavaScript engine with a stub page and the real /api/metrics. The tables, notes ("at least", "not computable: ..."), provenance badges, the unobserved bars and the day picker render. Not checked: the layout in a real browser |
+| The panel in a browser, and choices 1-7 | Alex | to do |

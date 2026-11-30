@@ -136,6 +136,124 @@ function renderAlerts(s, recent) {
     · ${time(a.resolved_at)}</li>`).join("");
 }
 
+// ---- daily care metrics (GET /api/metrics; refetched when the WebSocket says a stored day changed) ----
+
+const daily = { days: [], live: [], selected: null, version: -1, timer: null };
+const fmtDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+const dateLabel = (d) => fmtDate.format(new Date(`${d}T00:00:00Z`));
+const METRICS = [
+  ["sleep", "Sleep (night)"], ["night_bathroom_visits", "Night bathroom visits"], ["meals", "Meals"],
+  ["medication", "Medication"], ["time_out_of_home", "Time out of home"], ["steps", "Steps"],
+  ["active_minutes", "Active minutes"], ["heart_rate", "Heart rate"],
+];
+
+function minutesText(m) {
+  if (m == null) return "–";
+  const h = Math.floor(m / 60), r = Math.round(m % 60);
+  return h ? (r ? `${h} h ${r} min` : `${h} h`) : `${r} min`;
+}
+
+function metricValue(key, m) {
+  if (m.value == null) return { main: "not computable", sub: "" };
+  const times = (m.times || []).join(", ");
+  switch (key) {
+    case "sleep": {
+      const h = Math.floor(m.value), min = Math.round((m.value - h) * 60);
+      return { main: `${h} h ${String(min).padStart(2, "0")} min`, sub: `${m.onset} → ${m.wake}` };
+    }
+    case "night_bathroom_visits": return { main: `${m.value}`, sub: times };
+    case "meals": return { main: `${m.value}`, sub: times };
+    case "medication": return { main: `${m.value} ${m.value === 1 ? "dose" : "doses"}`, sub: times };
+    case "time_out_of_home": return { main: minutesText(m.value),
+      sub: `${minutesText(m.observed_min)} BLE away · ${minutesText(m.estimated_min)} likely out · model OUT HOME ${minutesText(m.cross_check.value)}` };
+    case "steps": return { main: m.value.toLocaleString("en-GB"), sub: "" };
+    case "active_minutes": return { main: minutesText(m.value), sub: m.rule || "" };
+    case "heart_rate": return { main: `${Math.round(m.value)} bpm`, sub: `min ${Math.round(m.min)} · max ${Math.round(m.max)}` };
+    default: return { main: String(m.value), sub: "" };
+  }
+}
+
+function provBadges(m) {
+  return m.provenance === "mixed" ? `${prov("observed")} ${prov("estimated")}` : prov(m.provenance);
+}
+
+function routineChips(m) {
+  return (m.routines || []).map((r) => `<span class="chip ${r.status === "not confirmed" ? "raised" : ""}"
+    title="${esc(r.routine_id)}${r.reasons.length ? ": " + esc(r.reasons.join("; ")) : ""}">usual window: ${esc(r.status)}${
+    r.confidence === "low" ? " (low confidence)" : ""}</span>`).join("");
+}
+
+function metricRow(key, label, m) {
+  const v = metricValue(key, m);
+  const pct = Math.round((m.unobserved_share ?? 1) * 100);
+  const note = [m.note, v.sub].filter(Boolean);
+  return `<tr><th scope="row">${esc(label)}</th>
+    <td class="v${m.value == null ? " none" : ""}">${esc(v.main)}${note.length
+      ? `<span class="sub">${note.map(esc).join(" · ")}</span>` : ""}${routineChips(m)}</td>
+    <td>${provBadges(m)}<span class="sub">${esc(m.source)}</span></td>
+    <td><span class="unobs" title="${pct}% of the span unobserved for this source"><span class="bar" aria-hidden="true"><span
+      style="width:${pct}%"></span></span>${pct}%</span></td></tr>`;
+}
+
+function dailyCard(user, row, live) {
+  if (!row) return `<article class="tile"><h3><span>${esc(user)}</span></h3><p class="small muted">Nothing recorded for this day.</p></article>`;
+  const cov = Math.round(row.coverage * 100);
+  const liveNote = live && live.run_id !== row.run_id
+    ? ` · this run has recorded ${Math.round(live.coverage * 100)}% of it so far; showing run ${row.run_id}, which recorded more` : "";
+  return `<article class="tile">
+    <h3><span>${esc(user)}</span><span class="small">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
+    <p class="day-meta">run ${row.run_id}${liveNote}</p>
+    <table class="metrics"><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
+      <th scope="col">Unobserved</th></tr></thead>
+    <tbody>${METRICS.map(([k, label]) => row.metrics[k] ? metricRow(k, label, row.metrics[k]) : "").join("")}</tbody></table>
+  </article>`;
+}
+
+function renderDaily() {
+  const dates = [...new Set(daily.days.map((d) => d.date))].sort();
+  if (!dates.length) {
+    $("daily").innerHTML = `<p class="small muted">No day recorded yet. Days appear as the replay plays; <code>docker compose run --rm prefill</code> records all of them.</p>`;
+    $("day-select").innerHTML = "";
+    return;
+  }
+  if (!daily.selected || !dates.includes(daily.selected)) {
+    const full = dates.filter((d) => daily.days.some((r) => r.date === d && r.coverage >= 0.9));
+    daily.selected = (full.length ? full : dates).at(-1);
+  }
+  $("day-select").innerHTML = dates.map((d) => {
+    const cov = Math.min(...daily.days.filter((r) => r.date === d).map((r) => r.coverage));
+    return `<option value="${d}"${d === daily.selected ? " selected" : ""}>${dateLabel(d)}${cov < 0.9 ? ` (${Math.round(cov * 100)}%)` : ""}</option>`;
+  }).join("");
+  const i = dates.indexOf(daily.selected);
+  $("day-prev").disabled = i <= 0;
+  $("day-next").disabled = i >= dates.length - 1;
+  const users = [...new Set(daily.days.map((r) => r.user))].sort();
+  $("daily").innerHTML = users.map((u) => dailyCard(u, daily.days.find((r) => r.user === u && r.date === daily.selected),
+    daily.live.find((r) => r.user === u && r.date === daily.selected))).join("");
+}
+
+function loadDaily() {
+  fetch("/api/metrics").then((r) => r.json()).then((b) => {
+    daily.days = b.days; daily.live = b.live; renderDaily();
+  }).catch(() => {});
+}
+
+function metricsChanged(version) {
+  if (version === daily.version) return;
+  daily.version = version;
+  clearTimeout(daily.timer);
+  daily.timer = setTimeout(loadDaily, 500);
+}
+
+function stepDay(delta) {
+  const dates = [...new Set(daily.days.map((d) => d.date))].sort();
+  const i = dates.indexOf(daily.selected) + delta;
+  if (i >= 0 && i < dates.length) { daily.selected = dates[i]; renderDaily(); }
+}
+$("day-prev").addEventListener("click", () => stepDay(-1));
+$("day-next").addEventListener("click", () => stepDay(1));
+$("day-select").addEventListener("change", (e) => { daily.selected = e.target.value; renderDaily(); });
+
 function render(s, recent) {
   $("sim-time").textContent = s.now ? time(s.now) : "waiting for the replay";
   const c = s.clock || {};
@@ -152,7 +270,10 @@ function connect() {
   ws.onopen = () => { $("conn").innerHTML = `<span class="dot"></span>live`; };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "state") render(msg.state, msg.recent_alerts);
+    if (msg.type === "state") {
+      render(msg.state, msg.recent_alerts);
+      metricsChanged(msg.metrics_version);
+    }
   };
   ws.onclose = () => {
     $("conn").innerHTML = `<span class="dot off"></span>reconnecting`;
@@ -161,4 +282,5 @@ function connect() {
 }
 
 fetch("/api/state").then((r) => r.json()).then((s) => render(s, [])).catch(() => {});
+loadDaily();
 connect();

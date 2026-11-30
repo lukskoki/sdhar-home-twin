@@ -6,8 +6,9 @@ dashboard and a REST/WebSocket API on port 8020. It is the `backend` service of
 [docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the dashboard
 in [frontend/](../frontend).
 
-Status: slices S1-S2 of 5 are done: the state, data quality, the "now" tiles, alerts and the
-`home/twin/...` MQTT contract. Coming next: S3 daily care metrics and prefill, S4 trends, S5 validation.
+Status: slices S1-S3 of 5 are done: the state, data quality, the "now" tiles, alerts, the
+`home/twin/...` MQTT contract, and the daily care metrics with their prefill. Coming next: S4 trends,
+S5 validation.
 
 ## Start and look
 
@@ -15,7 +16,13 @@ Status: slices S1-S2 of 5 are done: the state, data quality, the "now" tiles, al
 docker compose up -d --build
 open http://localhost:8020          # the dashboard (times in Europe/Madrid)
 curl localhost:8020/api/state       # the same state as JSON; API docs at http://localhost:8020/docs
+docker compose run --rm prefill     # before a demo: play days 48-62 once at 3600x (~6 min) to fill the history
 ```
+
+The prefill asks the replay to play all its days once, fast, then puts the replay back to the day,
+speed and pause it had. The model service and the backend must be running. Afterwards the daily
+panel has every day; a later seek into the middle of a day never overwrites a complete day (the
+coverage guard below).
 
 | Request | Answer |
 | --- | --- |
@@ -23,7 +30,8 @@ curl localhost:8020/api/state       # the same state as JSON; API docs at http:/
 | `GET /api/status` | messages read, bad messages, labels seen, broker connection, the database |
 | `GET /api/limits` | every limit the rules use, and where it comes from |
 | `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
-| `WS /ws` | pushes the state whenever it changes (at most twice a real second) |
+| `GET /api/metrics` | the stored daily care metrics (`?user=`, `?start=`, `?end=` as `YYYY-MM-DD`), and `live`: this run's days so far |
+| `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_version` so the page refetches the days when one changes |
 
 ## What the twin knows
 
@@ -163,18 +171,73 @@ results are identical in both versions.
 not detected for longer than their longest training sleep. Each resolves when its gap ends. A stale
 sensor's alert is "explained by" a house gap or ambient outage that starts later.
 
+## Daily care metrics
+
+`backend/twin/metrics.py` computes one resident's day from the minute ledger with pure functions
+(the same functions will run on a ledger built from the labels for the validation view, S5). The
+service recomputes the days it is recording every 30 simulated minutes: today, and yesterday while
+its last estimates may still arrive.
+
+**The day** is the Madrid calendar day (D5). The night from 20:00 to 10:00 belongs to the morning's
+date, so "Tuesday's sleep" is the night from Monday evening to Tuesday morning.
+
+**Every metric** is `{value, unit, source, provenance, unobserved_share, note}`. The unobserved share
+is the part of the metric's span the twin could not observe *for that source*, unrecorded minutes
+included. Missing data is never counted as 0. A count over a partly unobserved span says "at least".
+A span with nothing observed gives `null` ("not computable").
+
+| Metric | Source (D7) | Provenance | Value | Unobserved minute = |
+|---|---|---|---|---|
+| Sleep (night) | the model, SLEEP with status ok | estimated | SLEEP minutes from onset to final wake-up, in hours | no sure estimate (low confidence, no data, not recorded) |
+| Night bathroom visits | BLE, debounced room, inside the model's sleep span | observed | entries into the bathroom after onset and before wake-up | BLE can't place them (unknown, last seen inside, house gap), not recorded |
+| Meals | the model, EAT | estimated | episodes of at least 5 EAT minutes (merged across up to 15 min of something else), with times | no sure estimate |
+| Medication | the model, TAKE MEDS | estimated | episodes of at least 1 minute (merged across 5 min), with times, plus the alerts' judgement of the usual window | no sure estimate |
+| Time out of home | BLE `away` + the hall rule's `likely out` | observed, estimated, or mixed (both parts given) | minutes out; the model's OUT HOME minutes alongside as a cross-check, never the source | house gap, unknown, last seen inside, BLE lost, not recorded |
+| Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | as for heart rate. A day with no reading above 0 is "not computable" |
+| Active minutes | the wristband | observed | minutes with >= 60 steps placed in them | as for heart rate. Steps that arrive after a silence can't be placed in a minute (noted) |
+| Heart rate | the wristband | observed | mean, min and max of the minute means | band silent while not known to be out. Minutes out of home without band data are left out of the span (noted) |
+
+**Sleep onset and wake-up.** Runs of SLEEP minutes, broken only by more than 10 minutes the model
+shows as something else; minutes it is unsure about never break a run. A run counts from 30 SLEEP
+minutes on. Onset is the first such run's start, final wake-up the last one's end. Both must be seen:
+the model must have given a sure estimate within 30 minutes before onset (and after wake-up).
+Otherwise the night is "not computable", never 0. That covers a recording that starts while the
+resident is asleep. Still asleep at 10:00 is counted until then and noted.
+
+**Steps are the band's own daily count.** The counter resets at local midnight (a reading of 0 at
+22:00 UTC in summer) and sends a reading only while the resident moves: about one a minute when
+walking, none for hours when still or out of home. Steps walked away from home arrive as one jump at the
+next reading. So the day's steps are the count itself, not a sum of differences. A difference is
+placed in a minute, for active minutes, only if the previous reading is at most 2 minutes old. On days
+48-62 the stored steps equal the counter's daily maximum for all 30 complete resident-days.
+
+**Bathroom visits are debounced in the transition.** A BLE room becomes the "settled" room only after
+BLE has placed the resident there for 60 s without a break, and is left only after 60 s elsewhere. A
+30-second flicker into the bathroom is not a visit, and a 70-second visit counts even if it falls
+between two minute marks. The ledger records the settled room every minute.
+
+**Storing a day (D6).** The `daily` table keeps one row per resident and local date, with the run it
+comes from and its coverage, the share of the day's minutes that run recorded. A recomputed day
+replaces the stored one only if its coverage is at least as high. When a run ends (a seek or the loop),
+its days are recomputed one last time before the new run starts. The panel shows the stored day and
+says when the current run has recorded less of it.
+
+Each metric's rule is in `backend/config/settings.yaml` (`metrics:`), with its reason. These are not
+alert rules, so they don't change the rules version.
+
 ## History (SQLite, volume `twin-data`)
 
 | Table | Rows |
 | --- | --- |
 | `runs` | one per run: simulated start, wall-clock start, last simulated time |
-| `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, steps, heart rate) and the model's estimate for that minute |
+| `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, steps, heart rate, the debounced room) and the model's estimate for that minute |
 | `health` | every gap: house gap, ambient outage, not detected, stale sensor (start, detected, end) |
 | `alerts` | every alert with its status (active, resolved, expired, closed) and resolution |
 | `occurrences` | every judged routine window: seen, suppressed or raised, with its reasons |
+| `daily` | one per resident and local date: the care metrics, the run they come from and its coverage (the guard above) |
 | `truth` | the dataset's labels, for validation only |
 
-The ledger is what the daily care metrics (S3) will be computed from.
+An existing database (the volume) gets new columns when the backend starts.
 
 ## Learned limits
 
@@ -202,5 +265,5 @@ What changed because the contract changed:
 ## Tests
 
 ```bash
-python -m pytest backend/tests        # transition, limits, messages, service/API; one recorded day if the dataset is there (DTE_DATA_DIR)
+python -m pytest backend/tests        # transition, limits, messages, alerts, metrics, service/API; one recorded day if the dataset is there (DTE_DATA_DIR)
 ```

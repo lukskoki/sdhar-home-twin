@@ -119,3 +119,22 @@ table.sensors th { color: var(--text-secondary); font-weight: 600; }
 table.sensors td.num { font-variant-numeric: tabular-nums; }
 table.sensors tr.stale td { background: var(--surface-0); }
 .muted { color: var(--text-secondary); }
+
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; }
+.day-picker { display: flex; gap: 6px; align-items: center; }
+.day-picker button, .day-picker select { font: inherit; font-size: 14px; padding: 3px 8px; border-radius: 6px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+.day-picker button { cursor: pointer; min-width: 32px; }
+.day-picker button:disabled { opacity: .4; cursor: default; }
+table.metrics { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.metrics th, table.metrics td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.metrics th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
+table.metrics td.v { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.metrics td.v.none { font-weight: 400; color: var(--text-secondary); }
+table.metrics .sub { display: block; font-weight: 400; font-size: 12px; color: var(--text-secondary); white-space: normal; }
+.unobs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.unobs .bar { flex: 0 0 56px; height: 6px; border-radius: 3px; background: var(--est-bg); overflow: hidden; }
+.unobs .bar > span { display: block; height: 100%; background: var(--text-secondary); }
+.day-meta { font-size: 13px; color: var(--text-secondary); margin: -4px 0 8px; }
+.chip { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 9px; border: 1px solid var(--border); margin: 2px 4px 0 0; }
+.chip.raised { border-color: var(--warning); }

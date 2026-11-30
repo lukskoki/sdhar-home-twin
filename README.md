@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 2 of 5) |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 3 of 5) |
 
 ## Quick start
 
@@ -83,6 +83,7 @@ UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
 | `home/residents/{user}/activity` | ml | yes | the model's estimate |
 | `home/twin/residents/{user}/state`, `home/twin/health` | backend | yes | what the twin knows about each resident, data quality |
 | `home/twin/alerts`, `home/twin/alerts/active` | backend | no, yes | alert events, the active alerts |
+| `home/twin/metrics/{user}/{date}` | backend | yes | a day's care metrics, each with source, provenance and unobserved share |
 
 Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
 are in [docs/mqtt.md](docs/mqtt.md).
