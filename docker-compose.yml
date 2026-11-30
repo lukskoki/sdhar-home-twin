@@ -1,7 +1,8 @@
 # The SDHAR-HOME digital twin, every service of the system:
 #   docker compose up -d --build        start it (the first start downloads the replay data, ~245 MB)
 #   docker compose run --rm smoke       check the replay and the activity model end to end (~30 s)
-#   docker compose down                 stop it (the data stays in the volume replay-data)
+#   docker compose down                 stop it (the data stays in the volumes replay-data and twin-data)
+#   http://localhost:8020               the twin's dashboard (backend)
 # What each service does and how to use it: README.md and docs/.
 #
 # `broker` is a plain Mosquitto until the team's broker service replaces it. The other services
@@ -53,6 +54,23 @@ services:
       timeout: 5s
       retries: 6
 
+  backend:                   # the twin's state, history, API and dashboard (backend/, frontend/, docs/backend.md)
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: dte-backend:latest
+    environment: *mqtt
+    ports: ["8020:8020"]
+    volumes:
+      - twin-data:/data
+    depends_on: [broker]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8020/api/status')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   smoke:                     # docker compose run --rm smoke: the end-to-end check
     <<: *ml
     command: python -m ml.service.smoke
@@ -62,3 +80,4 @@ services:
 
 volumes:
   replay-data:
+  twin-data:                 # the backend's SQLite history

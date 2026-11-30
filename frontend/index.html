@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDHAR-HOME twin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>SDHAR-HOME twin</h1>
+      <p class="sub">What the twin knows about the home now. Graphs, numbers and alerts only: there's no floor plan.</p>
+    </div>
+    <dl class="clock" aria-live="polite">
+      <div><dt>Simulated time (Madrid)</dt><dd id="sim-time">–</dd></div>
+      <div><dt>Replay</dt><dd id="replay">–</dd></div>
+      <div><dt>Connection</dt><dd id="conn"><span class="dot off"></span>connecting</dd></div>
+    </dl>
+  </header>
+
+  <main>
+    <section aria-labelledby="now-h">
+      <h2 id="now-h">Now</h2>
+      <div id="residents" class="tiles"></div>
+    </section>
+
+    <section aria-labelledby="dq-h">
+      <h2 id="dq-h">Data quality</h2>
+      <p class="hint">The backend judges the data itself: home-wide outages, residents it can't see, and sensors silent for
+        longer than they ever were in training. The model's own warnings appear on each resident's tile.</p>
+      <div id="causes"></div>
+      <div id="observability" class="obs"></div>
+      <details id="sensors-box">
+        <summary id="sensors-summary">Sensors</summary>
+        <table class="sensors">
+          <thead><tr><th scope="col">Room</th><th scope="col">Sensor</th><th scope="col">On</th><th scope="col">Last value</th>
+            <th scope="col">Silent for</th><th scope="col">Stale after</th><th scope="col">Status</th></tr></thead>
+          <tbody id="sensors"></tbody>
+        </table>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p>Times are shown in Europe/Madrid; everything is stored in UTC. Provenance: <span class="prov observed">observed</span>
+      came from a message, <span class="prov estimated">estimated</span> is inferred (the activity model, the hall rule),
+      <span class="prov unknown">unknown</span> means the twin can't vouch for it.</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
