@@ -116,7 +116,8 @@ def check_not_detected(tx) -> None:
         w.not_detected = Gap(NOT_DETECTED_GAP, start=r.last_ble_ts, detected_at=h.now, user=user,
                              reading=reading, last_room=r.last_room)
         tx.opened.append(w.not_detected)
-        w.location = Value(AWAY, ESTIMATED, h.now) if reading == LIKELY_OUT else Value(None, UNKNOWN, h.now)
+        # the hall rule's inference is its own value, never "away": away is what BLE itself reports
+        w.location = Value(LIKELY_OUT, ESTIMATED, h.now) if reading == LIKELY_OUT else Value(None, UNKNOWN, h.now)
 
 
 def stale_reference(h, s) -> datetime | None:

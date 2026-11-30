@@ -71,7 +71,8 @@ def test_not_detected_after_the_hallway_reads_likely_out(empty, limits):
     s = transition(s, clock(at(1 + lim_min + 0.5)))
     r = s.residents["user1"]
     assert r.detection == NOT_DETECTED and r.not_detected.reading == LIKELY_OUT
-    assert (r.location.value, r.location.provenance) == (AWAY, ESTIMATED)
+    assert (r.location.value, r.location.provenance) == (LIKELY_OUT, ESTIMATED)   # never "away"
+
 
 
 def test_not_detected_inside_turns_into_ble_lost(empty, limits):

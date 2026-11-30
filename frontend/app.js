@@ -45,13 +45,12 @@ function estimateBlock(e, last) {
 }
 
 function locationBlock(r) {
+  // the backend words it: "away · BLE" (observed) and "likely out · last seen hallway" (estimated) never mix
   const loc = r.location;
-  let val = room(loc.value);
-  if (loc.provenance === "unknown") val = r.last_known_room.value ? `? (last: ${room(r.last_known_room.value)})` : "?";
-  const note = r.observability.why;
+  const [main, ...rest] = r.location_label.split(" · ");
   return `<div class="label">Room ${prov(loc.provenance)}</div>
-    <div class="value${loc.provenance === "observed" ? "" : " unsure"}">${esc(val)}</div>
-    <div class="small">${esc(note)}</div>`;
+    <div class="value${loc.provenance === "observed" ? "" : " unsure"}">${esc(main)}</div>
+    <div class="small">${esc(rest.join(" · "))}${rest.length ? " · " : ""}${esc(r.observability.why)}</div>`;
 }
 
 function residentTile(r) {

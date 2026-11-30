@@ -54,12 +54,32 @@ def observability(h: Home, r: Resident) -> dict:
                 "why": "BLE places them" if r.location.provenance == OBSERVED else "BLE tag seen in no known room"}
     reading = r.not_detected.reading
     if reading == LIKELY_OUT:
-        return {"state": ESTIMATED, "why": "not detected after the hallway: likely out"}
+        return {"state": ESTIMATED, "why": "no BLE fix: the hall rule estimates they went out"}
     if reading == LAST_SEEN_INSIDE:
         return {"state": UNKNOWN, "why": f"not detected, last seen in the {r.not_detected.last_room}"}
     if reading == BLE_LOST:
         return {"state": UNKNOWN, "why": "BLE lost: not detected inside for longer than their longest sleep"}
     return {"state": UNKNOWN, "why": reading}
+
+
+def room_name(room: str | None) -> str:
+    return "?" if room is None else room.replace("_", " ")
+
+
+def location_label(r: Resident) -> str:
+    """The room as the dashboard and the MQTT contract word it. BLE's own "away" and the hall rule's
+    inference never share a word: "away · BLE" is observed, "likely out · last seen hallway" is estimated."""
+    loc = r.location
+    if loc.provenance == OBSERVED:
+        return f"{room_name(loc.value)} · BLE"
+    if loc.value == LIKELY_OUT:
+        last = r.not_detected.last_room if r.not_detected else None
+        return f"likely out · last seen {room_name(last)}" if last else "likely out · no room seen"
+    if r.detection == NEVER_SEEN:
+        return "unknown · no BLE fix yet"
+    if r.last_known_room.value is not None:
+        return f"unknown · last seen {room_name(r.last_known_room.value)}"
+    return "unknown"
 
 
 def resident(h: Home, r: Resident) -> dict:
@@ -69,6 +89,7 @@ def resident(h: Home, r: Resident) -> dict:
     return {
         "user": r.user,
         "location": value(r.location),
+        "location_label": location_label(r),
         "last_known_room": value(r.last_known_room),
         "detection": r.detection,
         "not_detected": gap(r.not_detected),

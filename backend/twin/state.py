@@ -6,8 +6,9 @@
 
 Every value carries a provenance (ported from the old shadow, dte-sdhar-shadow shadow/state.py):
 - observed:  it came from a message (a sensor event, a BLE row, a wristband reading);
-- estimated: inferred, not measured: the activity model's estimate, or "away" read from a BLE
-             silence that began in the hallway (the hall rule);
+- estimated: inferred, not measured: the activity model's estimate, or "likely_out" read from a
+             BLE silence that began in the hallway (the hall rule). "away" is only ever what BLE
+             itself reports, so it is always observed;
 - unknown:   no message yet in this run, or the twin can no longer vouch for it (gap, stale).
 When a value becomes unknown its old value stays in `last_known`, for display only; no rule reads it.
 
@@ -29,7 +30,7 @@ OBSERVED = "observed"
 ESTIMATED = "estimated"
 UNKNOWN = "unknown"
 
-AWAY = "away"                      # a BLE location: the tag is not at home
+AWAY = "away"                      # a BLE location: the tag reports not home (always observed)
 INDOOR_ROOMS = tuple(ROOMS)
 
 # a resident's BLE detection
@@ -143,7 +144,7 @@ class Sensor:
 @dataclass
 class Resident:
     user: str
-    location: Value = Value()               # a room, "away" (observed, or estimated by the hall rule) or unknown
+    location: Value = Value()               # a room or "away" (observed, BLE), "likely_out" (estimated, hall rule) or unknown
     last_known_room: Value = Value()        # the last observed BLE location (display only)
     last_ble_ts: datetime | None = None
     first_ble_ts: datetime | None = None
