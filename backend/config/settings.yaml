@@ -1,0 +1,12 @@
+# Backend-only settings: conditions the activity model does not judge and that have no learned
+# value. Every limit the model also judges is read from ml/model/meta.json (backend/twin/limits.py);
+# limits learned from training days 1-40 are in baselines.json (python -m backend.baselines).
+
+hall_rule:
+  # "Not detected" right after this room reads as "likely out": the street door (c8) is in the
+  # hallway (common/sensors.yaml). Ported from the old shadow's hall rule (there: pasillo).
+  exit_room: hallway
+
+service:
+  # The dashboard gets at most this many state pushes per real second over the WebSocket.
+  ws_pushes_per_s: 2

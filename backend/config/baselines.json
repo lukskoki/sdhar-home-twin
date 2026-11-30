@@ -1,0 +1,14 @@
+{
+  "learned_on_days": [
+    1,
+    40
+  ],
+  "made_by": "python -m backend.baselines",
+  "not_detected_s": 1000.0,
+  "not_detected_rule": "valley of the BLE gap histogram (2 log bins per decade, residents pooled)",
+  "sleep_cap_s": {
+    "user1": 41552.7,
+    "user2": 43351.6
+  },
+  "sleep_cap_rule": "longest labelled SLEEP episode (consecutive SLEEP labels joined; intervals cut at 14 h, gaps in the labelling, left out)"
+}

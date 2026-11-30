@@ -10,3 +10,7 @@ __pycache__/
 # outputs of the quick check run (python -m ml.compare --quick)
 ml/reports/*quick*
 ml/figures/*quick*
+
+# the backend's history
+*.sqlite
+*.sqlite-*
