@@ -9,6 +9,7 @@ import pytest
 
 from backend import validation as V
 from backend.tests.test_metrics import D, RULES, a_night, put, utc, whole_record
+from backend.twin.state import ESTIMATED, LIKELY_OUT, OBSERVED
 from backend.twin import metrics as M
 
 MIN = timedelta(minutes=1)
@@ -76,10 +77,13 @@ def test_the_same_metrics_run_on_a_ledger_with_the_labels_in_place():
                        (utc(12, 15), hi, "WATCH TV")])
     truth = M.daily("user1", D, V.truth_ledger(ledger, lab), [], RULES)["metrics"]
     model = M.daily("user1", D, ledger, [], RULES)["metrics"]
-    got = {c["metric"]: c for c in V.compare(model, truth)}
-    assert got["meals"]["from_labels"] == 2 and got["meals"]["from_model"] == 1 and got["meals"]["difference"] == -1
-    assert got["sleep"]["from_labels"] == 7.0 and got["sleep"]["from_model"] == 7.5 and got["sleep"]["difference"] == 0.5
-    assert set(got) == {"sleep", "night_bathroom_visits", "meals", "medication", "out_home"}
+    loc = V.location({r["minute"]: r for r in ledger}, *M.day_span(D), truth, lab)
+    got = {c["metric"]: c for c in V.compare(model, truth, loc)}
+    assert got["meals"]["from_labels"] == 2 and got["meals"]["from_twin"] == 1 and got["meals"]["difference"] == -1
+    assert got["sleep"]["from_labels"] == 7.0 and got["sleep"]["from_twin"] == 7.5 and got["sleep"]["difference"] == 0.5
+    assert got["night_bathroom_visits"]["from_labels"] == 0                     # the labelled episodes, not BLE
+    assert got["time_out_of_home"]["source"].startswith("BLE away + hall rule")
+    assert set(got) == {"sleep", "night_bathroom_visits", "meals", "medication", "time_out_of_home", "out_home"}
 
 
 def test_minutes_without_a_label_are_not_turned_into_activities():
@@ -130,3 +134,73 @@ def test_the_api_reports_per_day_and_over_a_span(tmp_path, limits):
     assert span["estimated_minutes"] == 3 and span["top_right"] == 0.0
     assert client.get("/api/validation/span", params={"run_id": 1, "user": "user1", "start": "x", "end": "y"}).status_code == 400
     assert daily_rows(service.store.path) == before        # validation stores nothing
+
+
+# ---- location (BLE) against the labels ----
+
+def test_out_of_home_precision_and_recall_per_ble_reading():
+    rows = whole_record()                                                    # at home, BLE in the living room
+    put(rows, utc(8), utc(9), room="away", prov=OBSERVED)                    # BLE away 60 min
+    put(rows, utc(9), utc(11), room=LIKELY_OUT, prov=ESTIMATED)              # the hall rule: likely out 120 min
+    put(rows, utc(11), utc(11, 30), room=None, prov="unknown")              # nobody can say: 30 min
+    lo, hi = M.rows_span(D, RULES)
+    # the labels: out 08:30-11:30 (180 min); at home otherwise
+    lab = labels_from([(lo, utc(8, 30), "WATCH TV"), (utc(8, 30), utc(11, 30), "OUT HOME"), (utc(11, 30), hi, "WATCH TV")])
+    loc = V.location_day("user1", D, list(rows.values()), lab, RULES)
+    away, likely, either = (loc["out_minutes"][k] for k in ("away", "likely_out", "either"))
+    assert (away["tp"], away["fp"], away["fn"]) == (30, 30, 150) and away["precision"] == 0.5 and away["recall"] == round(30 / 180, 4)
+    assert (likely["tp"], likely["fp"], likely["fn"]) == (120, 0, 60) and likely["precision"] == 1.0
+    assert (either["tp"], either["fp"], either["fn"]) == (150, 30, 30)
+    assert loc["labelled_out_minutes"] == 180 and loc["unobserved_out_minutes"] == 30
+    assert loc["time_out"]["from_twin"] == 180 and loc["time_out"]["from_labels"] == 180   # same total, different minutes
+    assert loc["time_out"]["observed_min"] == 60 and loc["time_out"]["estimated_min"] == 120
+
+
+def test_time_out_is_compared_over_labelled_minutes_only():
+    rows = whole_record()
+    put(rows, utc(8), utc(20), room=LIKELY_OUT, prov=ESTIMATED)              # the twin: likely out 12 h
+    lo, hi = M.rows_span(D, RULES)
+    lab = labels_from([(lo, utc(8), "WATCH TV"), (utc(8), utc(10), "OUT HOME")])   # labels stop at 10:00 UTC
+    t = V.location_day("user1", D, list(rows.values()), lab, RULES)["time_out"]
+    assert (t["from_twin"], t["from_labels"]) == (120, 120)                 # not 720 against 120
+    assert t["labelled_minutes"] == (utc(10) - M.day_span(D)[0]) // MIN
+
+
+def test_unrecorded_or_unlabelled_minutes_are_not_counted():
+    rows = {m: r for m, r in whole_record().items() if m < utc(12)}         # recorded until 12:00 UTC only
+    lo, hi = M.rows_span(D, RULES)
+    lab = labels_from([(lo, utc(10), "WATCH TV"), (utc(14), hi, "OUT HOME")])   # 10:00-14:00 not labelled
+    either = V.location_day("user1", D, list(rows.values()), lab, RULES)["out_minutes"]["either"]
+    assert either["tp"] + either["fp"] + either["fn"] + either["tn"] == (utc(10) - M.day_span(D)[0]) // MIN
+    assert either["precision"] is None and either["recall"] is None                # never 0 for "undefined"
+
+
+def test_night_bathroom_from_ble_inside_the_labelled_sleep_span():
+    rows = whole_record()
+    a_night(rows)                                                            # the model: asleep 23:00-06:30
+    put(rows, utc(1), utc(1, 3), activity="SLEEP", room="bathroom")          # BLE: bathroom 03:00-03:03 local
+    put(rows, utc(3), utc(3, 2), activity="SLEEP", room="bathroom")          # and 05:00-05:02
+    lo, hi = M.rows_span(D, RULES)
+    # the labels: asleep 23:30-06:00 local, one labelled bathroom episode at 03:00 local; the 05:00 one unlabelled
+    lab = labels_from([(lo, utc(21, 30, day=9), "WATCH TV"), (utc(21, 30, day=9), utc(1), "SLEEP"),
+                       (utc(1), utc(1, 4), "BATHROOM ACTIVITY"), (utc(1, 4), utc(4), "SLEEP"), (utc(4), hi, "WATCH TV")])
+    nb = V.location_day("user1", D, list(rows.values()), lab, RULES)["night_bathroom"]
+    assert nb["from_labels"] == 1 and nb["from_ble"] == 2
+    assert nb["span"] == [V.iso(utc(21, 30, day=9)), V.iso(utc(4))]
+
+
+def test_a_night_without_a_labelled_sleep_span_has_no_bathroom_check():
+    rows = whole_record()
+    lo, hi = M.rows_span(D, RULES)
+    assert V.location_day("user1", D, list(rows.values()), labels_from([(lo, hi, "WATCH TV")]), RULES)["night_bathroom"] is None
+
+
+def test_summing_days_adds_minutes_and_counts_agreeing_nights():
+    one = {"out_minutes": {k: {"tp": 10, "fp": 0, "fn": 10, "tn": 100} for k in V.PREDICTORS},
+           "labelled_out_minutes": 20, "unobserved_out_minutes": 5,
+           "night_bathroom": {"from_ble": 1, "from_labels": 1}, "time_out": {"from_twin": 100, "from_labels": 110}}
+    two = {**one, "night_bathroom": {"from_ble": 2, "from_labels": 1}, "time_out": {"from_twin": 100, "from_labels": 160}}
+    s = V.sum_location([one, two])
+    assert s["out_minutes"]["away"]["tp"] == 20 and s["out_minutes"]["away"]["recall"] == 0.5
+    assert s["night_bathroom"] == {"nights": 2, "same": 1, "from_ble": 3, "from_labels": 2}
+    assert s["time_out"] == {"days": 2, "within_15_min": 1, "mean_difference_min": -35.0}

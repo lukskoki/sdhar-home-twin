@@ -87,9 +87,9 @@ function metricsTable(days, dates, users) {
       const show = (v) => (t.unit === "h" ? `${Math.round(v * 60)} min` : t.unit === "min" ? `${Math.round(v)} min`
         : `${Math.round(v * 10) / 10}`);
       return `<td>${same} of ${both.length} days the same${t.unit === "h" || t.unit === "min" ? " (± 15 min)" : ""}<span class="sub">mean difference ${
-        mean >= 0 ? "+" : "−"}${show(Math.abs(mean))} (model − labels), mean size ${show(meanAbs)}</span></td>`;
+        mean >= 0 ? "+" : "−"}${show(Math.abs(mean))} (twin − labels), mean size ${show(meanAbs)}</span></td>`;
     }).join("");
-    return `<tr><th scope="row">${esc(t.title)}</th>${cells}</tr>`;
+    return `<tr><th scope="row">${esc(t.title)}<span class="sub">${esc(t.source)}</span></th>${cells}</tr>`;
   }).join("");
   const perDay = dates.map((d) => `<tr><th scope="row">${esc(dateLabel(d))}</th>${users.map((u) => {
     const row = days.find((r) => r.user === u && r.date === d);
@@ -97,16 +97,40 @@ function metricsTable(days, dates, users) {
       const m = row && row.metrics.find((x) => x.metric === t.metric);
       if (!m) return `<td class="none">–</td>`;
       const differ = m.difference != null && Math.abs(m.difference) > sameWithin(t.unit);
-      return `<td${differ ? ' class="differ"' : ""}>${fmt(m.from_labels, t.unit)} → ${fmt(m.from_model, t.unit)}</td>`;
+      return `<td${differ ? ' class="differ"' : ""}>${fmt(m.from_labels, t.unit)} → ${fmt(m.from_twin, t.unit)}</td>`;
     }).join("");
   }).join("")}</tr>`).join("");
   return `<table class="metrics val-metrics"><thead><tr><th scope="col">Metric</th>${users.map((u) =>
     `<th scope="col">${esc(u)}</th>`).join("")}</tr></thead><tbody>${summary}</tbody></table>
-    <details class="val-details"><summary>Every day: from labels → from the model</summary><div class="scroll">
+    <details class="val-details"><summary>Every day: from the labels → from the twin</summary><div class="scroll">
     <table class="trend-table"><thead><tr><th scope="col" rowspan="2">Day</th>${users.map((u) =>
       `<th scope="colgroup" colspan="${titles.length}">${esc(u)}</th>`).join("")}</tr><tr>${users.map(() =>
       titles.map((t) => `<th scope="col">${esc(t.title)}</th>`).join("")).join("")}</tr></thead><tbody>${perDay}</tbody></table>
     </div></details>`;
+}
+
+function locationTable(loc, users) {
+  const who = [...users, "all"].filter((u) => loc[u]);
+  if (!who.length) return `<p class="small muted">No location result.</p>`;
+  const pr = (x) => `${pctText(x.precision)} / ${pctText(x.recall)}<span class="sub">${x.tp.toLocaleString("en-GB")} right, ${
+    x.fp.toLocaleString("en-GB")} said out while in, ${x.fn.toLocaleString("en-GB")} missed</span>`;
+  const rows = [
+    ["BLE “away”", "observed: BLE reports the resident away", (s) => pr(s.out_minutes.away)],
+    ["Hall rule “likely out”", "estimated: BLE silent after the hallway", (s) => pr(s.out_minutes.likely_out)],
+    ["Either: the twin's time out", "what the daily panel counts", (s) => pr(s.out_minutes.either)],
+    ["Labelled OUT HOME minutes BLE could not place", "", (s) => `${s.unobserved_out_minutes.toLocaleString("en-GB")} of ${
+      s.labelled_out_minutes.toLocaleString("en-GB")}`],
+    ["Night bathroom visits in the labelled sleep", "BLE (debounced) against labelled bathroom episodes",
+      (s) => `${s.night_bathroom.same} of ${s.night_bathroom.nights} nights the same<span class="sub">BLE ${
+        s.night_bathroom.from_ble} visits, labels ${s.night_bathroom.from_labels}</span>`],
+  ];
+  return `<p class="hint">Minute by minute over the recorded, labelled minutes; the label OUT HOME is the truth.
+      Precision: of the minutes BLE said “out”, the share the labels agree with. Recall: of the labelled OUT HOME
+      minutes, the share BLE said “out”.</p>
+    <table class="metrics val-metrics"><thead><tr><th scope="col">Reading</th>${who.map((u) =>
+      `<th scope="col">${u === "all" ? "both" : esc(u)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([t, s, f]) => `<tr><th scope="row">${esc(t)}${s ? `<span class="sub">${esc(s)}</span>` : ""}</th>${
+      who.map((u) => `<td>${f(loc[u])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
 function confusionTable(counts, classes) {
@@ -151,10 +175,14 @@ function renderValidation(force) {
       <figcaption><span class="t">${esc(c.title)}</span><span class="u">% of labelled minutes</span></figcaption>
       <p class="what">${esc(c.what)}</p>
       <div class="canvas-wrap"><canvas id="val-${c.key}" role="img"></canvas></div></figure>`).join("")}</div>
-    <h3 class="val-h">Care metrics from the labels and from the model</h3>
-    <p class="hint">The same rules (metrics.py) on the same recording, once with the labels in place of the model's estimates.
-      Only metrics that read the activity are compared; BLE and wristband metrics are the same by construction.</p>
+    <h3 class="val-h">Care metrics: the twin against the labels</h3>
+    <p class="hint">Each metric the labels can check, with the twin's source under its name. The model's metrics are
+      computed again with the labels in place of its estimates (the same metrics.py). Time out of home and OUT HOME are
+      counted over the day's labelled minutes only. Night bathroom visits from the labels are the labelled bathroom
+      episodes inside the labelled sleep. Steps and heart rate have no label to check them against.</p>
     ${metricsTable(days, dates, users)}
+    <h3 class="val-h">Location (BLE) against the labels</h3>
+    ${locationTable(b.location || {}, users)}
     <h3 class="val-h">Confusion: labelled activity by shown activity</h3>
     <div class="who"><label for="val-who">Residents</label> <select id="val-who">${whoOptions.map(([v, t]) =>
       `<option value="${v}"${v === valid.who ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>

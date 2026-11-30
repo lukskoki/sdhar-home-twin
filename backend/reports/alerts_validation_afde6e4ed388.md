@@ -54,6 +54,33 @@ Rules version `afde6e4ed388`, made by `python -m backend.evaluate` on 2026-11-30
 
 sensor_stale: 1
 
+## Location against the labels
+
+Madrid days recorded for at least 50%: 7. Minute by minute over the recorded, labelled minutes; OUT HOME is the label. *Either* is what the twin counts as time out of home.
+
+| resident | BLE away: precision / recall | hall rule likely out: precision / recall | either: precision / recall | labelled OUT HOME min (of which BLE could not place) | time out within 15 min of the labels (labelled minutes only) | night bathroom visits, BLE = labels (in the labelled sleep span) |
+|---|---|---|---|---|---|---|
+| user1 | 93.4% / 4.4% | 100.0% / 94.8% | 99.7% / 99.2% | 4,204 (0) | 7 of 7 days (mean difference -3.1 min) | 0 of 4 nights (BLE 10, labels 0) |
+| user2 | 92.4% / 5.4% | 100.0% / 91.3% | 99.5% / 96.7% | 3,585 (0) | 5 of 7 days (mean difference -14.6 min) | 2 of 6 nights (BLE 19, labels 0) |
+| all | 92.9% / 4.9% | 100.0% / 93.2% | 99.6% / 98.0% | 7,789 (0) | 12 of 14 days (mean difference -8.9 min) | 2 of 10 nights (BLE 29, labels 0) |
+
+| day | resident | recorded | time out over the labelled minutes: twin / labels (min) | either: precision / recall | night bathroom: BLE / labels |
+|---|---|---|---|---|---|
+| 2022-06-02 | user1 | 92% | 745 / 755 | 99.9% / 98.5% | - |
+| 2022-06-02 | user2 | 92% | 367 / 411 | 98.4% / 87.8% | - |
+| 2022-06-03 | user1 | 100% | 758 / 758 | 99.6% / 99.6% | 1 / 0 |
+| 2022-06-03 | user2 | 100% | 206 / 208 | 98.5% / 97.6% | 0 / 0 |
+| 2022-06-04 | user1 | 100% | 575 / 575 | 100.0% / 100.0% | - |
+| 2022-06-04 | user2 | 100% | 760 / 765 | 99.7% / 99.1% | 4 / 0 |
+| 2022-06-05 | user1 | 100% | 1 / 0 | 0.0% / - | - |
+| 2022-06-05 | user2 | 100% | 802 / 810 | 100.0% / 99.0% | 5 / 0 |
+| 2022-06-06 | user1 | 100% | 557 / 565 | 100.0% / 98.6% | 2 / 0 |
+| 2022-06-06 | user2 | 100% | 769 / 782 | 100.0% / 98.3% | 2 / 0 |
+| 2022-06-07 | user1 | 100% | 764 / 768 | 99.7% / 99.2% | 3 / 0 |
+| 2022-06-07 | user2 | 100% | 278 / 289 | 99.6% / 95.9% | 8 / 0 |
+| 2022-06-08 | user1 | 100% | 782 / 783 | 99.2% / 99.1% | 4 / 0 |
+| 2022-06-08 | user2 | 100% | 301 / 320 | 98.7% / 92.8% | 0 / 0 |
+
 ## Routines (learned on days 1-40)
 
 Monitored only with support >= 50 % and, on >= 50 % of the occurrences, the labelled activity long enough to meet the seen rule (backend/baselines.py).

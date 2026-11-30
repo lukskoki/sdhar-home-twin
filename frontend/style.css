@@ -179,6 +179,7 @@ section.evaluation { border-style: dashed; border-color: var(--text-secondary); 
 .scroll { overflow-x: auto; }
 table.val-metrics { max-width: 900px; }
 table.val-metrics td { font-weight: 600; }
+table.val-metrics th .sub { display: block; font-weight: 400; }
 table.trend-table td.differ { font-weight: 600; }
 .val-details { margin-top: 6px; font-size: 13px; }
 .val-details summary { cursor: pointer; color: var(--text-secondary); }

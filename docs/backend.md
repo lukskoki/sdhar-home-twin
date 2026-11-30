@@ -311,12 +311,59 @@ this), and nothing it computes reaches the state, the alerts or the stored metri
 |---|---|
 | summary | over all stored days and per resident: shown activity right (UNKNOWN counts as wrong), right when the model was sure, the model's best guess right (also under UNKNOWN: the ML smoke check's number), the share shown as UNKNOWN |
 | accuracy per day | the first three as charts, one line per resident; a hollow point is a day the run recorded less than 90 % of |
-| care metrics, labels vs model | the same `metrics.py` run twice on the same recording, once with the labels in place of the estimates: sleep, night bathroom visits, meals, doses, OUT HOME minutes. Per resident: on how many days the two agree (sleep and OUT HOME within 15 min, counts exactly: a display convention) and the mean difference; every day in a table |
+| care metrics, the twin vs the labels | every metric the labels can check, with the twin's source: sleep, meals and doses from the model (`metrics.py` run again with the labels in place of the estimates); time out of home (BLE away + hall rule) and the model's OUT HOME minutes against the labelled OUT HOME minutes, both **over the day's labelled minutes only** (user1's labels have a 36-hour gap after a night out, which must not count as "at home"); night bathroom visits (BLE in the model's sleep span) against the labelled BATHROOM ACTIVITY episodes in the labelled sleep. Per resident: on how many days the two agree (durations within 15 min, counts exactly: a display convention) and the mean difference; every day in a table. Steps and heart rate have no label |
+| location (BLE) vs the labels | minute by minute over the recorded, labelled minutes: precision and recall of BLE "away", of the hall rule's "likely out" and of either (the twin's time out) against OUT HOME; labelled OUT HOME minutes BLE could not place; night bathroom visits from BLE inside the *labelled* sleep against the labelled episodes, so a wrong sleep span from the model does not count against BLE. The offline alert-rule evaluation (`make eval-validation`, `make eval-test`) reports the same, with the same functions |
 | confusion | labelled activity (rows) by shown activity (columns, UNKNOWN last), as a share of the label's minutes; both residents or one |
 
 A minute's label is the newest label change at or before the minute, as in the ML smoke check, so
-the numbers are comparable. BLE and wristband metrics (time out of home, steps, heart rate) are the
-same by construction and not compared.
+the numbers are comparable.
+
+**What the location check shows** (days 48-62, the stored days; days 41-47 in
+backend/reports/alerts_validation_afde6e4ed388.md):
+
+| | user1 | user2 | both | days 41-47, both |
+|---|---|---|---|---|
+| BLE "away": precision / recall | 80.3 % / 4.5 % | 83.3 % / 3.8 % | 81.6 % / 4.2 % | 92.9 % / 4.9 % |
+| hall rule "likely out": precision / recall | 92.2 % / 94.6 % | 93.5 % / 82.3 % | 92.8 % / 88.6 % | 100.0 % / 93.2 % |
+| either (the twin's time out): precision / recall | 91.6 % / 99.1 % | 93.0 % / 86.1 % | 92.3 % / 92.7 % | 99.6 % / 98.0 % |
+| time out within 15 min of the labels | 11 of 16 days | 8 of 16 days | 19 of 32 | 12 of 14 |
+| night bathroom visits: BLE / labels, in the labelled sleep | 9 / 0 | 10 / 0 | 19 / 0 | 29 / 0 |
+
+- Almost all time out of home comes from the hall rule: BLE itself reports "away" for only about 4 %
+  of the labelled OUT HOME minutes. The rule is precise (93-100 %). On the replay days the twin's
+  time out says "out" for 1,280 minutes the labels have at home and misses 1,199 labelled out
+  minutes (1,123 of them user2's), of 16,457.
+- **The labels cannot check night bathroom visits.** They never record a bathroom trip inside
+  labelled sleep: the only night-time BATHROOM ACTIVITY labels are user1's at 05:40, after the
+  labelled sleep ends. Whether BLE's 19 visits are unlabelled real trips or BLE noise (the bathroom
+  beacon seen from the bedroom) cannot be told from these labels.
+
+### Accuracy figures: which is which
+
+| Figure | Where it appears | What counts as right | Minutes counted | Recording | Comes from |
+|---|---|---|---|---|---|
+| **87.0 %** ("87 %") | README, docs/mqtt.md, ml/README.md | the model's best guess (its top class, no UNKNOWN threshold) equals the label | 41,091 labelled minutes, UTC days 48-62 (9-23 June), both residents | offline: `ml.compare` runs the model on the recorded events, no replay | ml/reports/run_report.md §4, ml/reports/comparison.md |
+| **86.9 %** "best guess right" | validation panel | the same: `model_activity` equals the label, also under UNKNOWN | 41,093 labelled minutes with an estimate in the stored days (Madrid 9-24 June = UTC 9 June 00:00 to 24 June 00:00, the replay's span) | live: the prefill run, replay → MQTT → model service → backend ledger | `GET /api/validation` (backend/validation.py) |
+| **84.9 %** "shown activity right" | validation panel | what the dashboard shows equals the label; UNKNOWN counts as wrong | the same 41,093 minutes | the same | the same |
+| **89.7 %** "right when the model was sure" | validation panel | the same, only over minutes with status ok | 38,932 of the 41,093 (94.7 %); the other 5.3 % were UNKNOWN | the same | the same |
+| **92.4 %** | `docker compose run --rm e2e`, the ML smoke check (docs/ml.md) | the model's best guess equals the label | 2,880 minutes: UTC day 49 (10 June), both residents | live: a fresh run, seeked to day 49 (its first 240 min have a short history) | backend/e2e.py over `GET /api/validation/span`; ml/service/smoke.py |
+
+How they fit together:
+- **87.0 % and 86.9 % are the same measurement** made two ways: offline on the recorded events, and
+  live through the whole chain. The live service gives the same estimates as the model run offline
+  (the smoke check compares all 2,880 minutes of day 49). The 2 minutes' difference in the count
+  comes from how a label is attached to a minute at the edge of a labelled interval; it was not
+  investigated further.
+- **84.9 % is lower because UNKNOWN counts as wrong.** The model withholds 5.3 % of the minutes as
+  UNKNOWN (confidence below 0.444); on the 94.7 % it does show, it is right 89.7 % of the time
+  (docs/mqtt.md's "90 % of the rest"). Which figure to quote depends on the question: what a carer
+  sees (84.9 %), how good the shown activities are (89.7 %), or how good the model is (86.9-87.0 %).
+- **92.4 % is one day, not the 15.** The best guess per Madrid day ranges from 69.3 % (19 June) to
+  97.3 % (11 June); day 49 is an easy one. The same day inside the prefill run, with history from the
+  day before, scores 92.6 %; the e2e check starts afresh at day 49, so its first 4 hours have a short
+  history. The e2e check uses 92.4 % only to show that the backend's ledger holds exactly what the
+  model service published.
+- The model's tuning days 41-47 give 90.6 % (ml/reports/run_report.md §5): not a replay figure.
 
 ## End-to-end check
 

@@ -24,6 +24,15 @@ Each judged window is then compared with the labels over its span (window start 
   miss at home  the labels show it did not happen while the resident was home the whole span, but the
                 twin confirmed it (wrongly) or suppressed it
 
+The report also scores the twin's location against the labels on every Madrid day recorded for at
+least half (backend/validation.py, the same functions as the dashboard's validation panel): minute
+by minute, precision and recall of BLE "away", of the hall rule's "likely out" and of either against
+OUT HOME; time out of home against the labelled OUT HOME minutes; night bathroom visits from BLE
+inside the labelled sleep span against the labelled BATHROOM ACTIVITY episodes.
+
+The test report says which test days were looked at before (LOOKED_AT) and gives the alert summary
+for the untouched days separately.
+
 Needs the cleaned dataset for those days (python -m common.data; DTE_DATA_DIR) and the model
 (ml/model, LightGBM). Writes backend/reports/alerts_{validation|test}_<rules version>.{md,json}.
 """
@@ -33,14 +42,18 @@ import argparse
 import json
 import sys
 from collections import Counter, defaultdict
-from datetime import date
+from dataclasses import asdict
+from datetime import date, timedelta
 
 import pandas as pd
 
 from common.bus import Topics, activity_message, event_message
 from common.schema import EVENTS_FILE, LABELS_FILE, iso, utc_ns
+from backend import validation as V
 from backend.rules import ROOT, frozen, rules_version
 from backend.twin import limits as limits_mod
+from backend.twin import metrics as M
+from backend.twin.routines import LOCAL
 from backend.twin.messages import parse
 from backend.twin.state import initial_state
 from backend.twin.transition import transition
@@ -51,6 +64,18 @@ REPORTS = ROOT / "backend" / "reports"
 TEST_RUNS = REPORTS / "test_runs.json"
 CLOCK_EVERY = pd.Timedelta(seconds=30)
 HOME_COVERAGE = 0.9
+# Test days looked at before the rules were frozen (docs/genai_backend_frontend.md, S2 review): the
+# test report must say so, and gives the alert summary without them as well.
+LOOKED_AT = (48, 52)
+LOOKED_AT_NOTE = (
+    "**Days 48-52 were looked at before this evaluation.** During slice S2 (30 Nov 2026), before alert-rule "
+    "decisions were restricted to the validation days 41-47, days 48-52 were played at 3600x and every judged "
+    "window was compared with the labels (12 confirmed, 17 suppressed, 2 raised; the 13 June medication notice "
+    "for user2 was a false alert: the labels show the dose was taken). That look shaped choice 2 of S2 "
+    "(minutes the model is unsure about lower an alert's confidence and never suppress it), which was then "
+    "kept on principle and checked on days 41-47. So days 48-52 are not untouched for these rules; days 53-62 "
+    "are. The summary below is given for 48-62 and for 53-62 alone.")
+MIN_LOCATION_COVERAGE = 0.5            # the trends' display convention: a day recorded for less is left out
 
 
 # ---- the message stream ----
@@ -96,8 +121,9 @@ def stream(ev: pd.DataFrame, est: list[dict], t0: pd.Timestamp, t_end: pd.Timest
         clock += CLOCK_EVERY
 
 
-def run(lim, msgs) -> tuple[dict, list]:
-    """The judged windows (the final version of each) and every alert event."""
+def run(lim, msgs, ledger: dict | None = None) -> tuple[dict, list]:
+    """The judged windows (the final version of each) and every alert event. With `ledger`, also
+    collects the minute ledger per resident (for the location scores)."""
     state = initial_state(lim)
     windows, alerts = {}, []
     for topic, payload in msgs:
@@ -108,7 +134,71 @@ def run(lim, msgs) -> tuple[dict, list]:
         for o in state.outputs.occurrences:
             windows[(o.routine_id, o.start)] = o
         alerts += state.outputs.alerts
+        if ledger is not None:
+            for r in state.outputs.closed_minutes:
+                ledger.setdefault(r.user, []).append(asdict(r))
     return windows, alerts
+
+
+# ---- location against the labels (backend/validation.py) ----
+
+def dataset_labels(lb: pd.DataFrame, user: str) -> V.Labels:
+    """The labelled intervals as label changes, the way the replay publishes them (a gap -> None)."""
+    g = lb[lb["user"] == user].sort_values("start")
+    changes, rows = [], list(g[["start", "end", "activity"]].itertuples(index=False))
+    for i, r in enumerate(rows):
+        changes.append((pd.Timestamp(r.start).to_pydatetime(), str(r.activity)))
+        if i + 1 == len(rows) or rows[i + 1].start > r.end:
+            changes.append((pd.Timestamp(r.end).to_pydatetime(), None))
+    return V.Labels(changes)
+
+
+def locations(ledger: dict, lb: pd.DataFrame, rules) -> list[dict]:
+    out = []
+    for user, rows in sorted(ledger.items()):
+        lab = dataset_labels(lb, user)
+        first, last = rows[0]["minute"].astimezone(LOCAL).date(), rows[-1]["minute"].astimezone(LOCAL).date()
+        d = first
+        while d <= last:
+            loc = V.location_day(user, d, rows, lab, rules)
+            if loc["coverage"] >= MIN_LOCATION_COVERAGE:
+                out.append(loc)
+            d += timedelta(days=1)
+    return out
+
+
+def pct(v) -> str:
+    return "-" if v is None else f"{v:.1%}"
+
+
+def location_lines(locs: list[dict]) -> list[str]:
+    users = sorted({x["user"] for x in locs})
+    lines = ["", "## Location against the labels", "",
+             f"Madrid days recorded for at least {MIN_LOCATION_COVERAGE:.0%}: {len({x['date'] for x in locs})}. "
+             "Minute by minute over the recorded, labelled minutes; OUT HOME is the label. *Either* is what the "
+             "twin counts as time out of home.", "",
+             "| resident | BLE away: precision / recall | hall rule likely out: precision / recall | either: precision / recall "
+             "| labelled OUT HOME min (of which BLE could not place) | time out within 15 min of the labels (labelled minutes only) | night bathroom visits, BLE = labels (in the labelled sleep span) |",
+             "|---|---|---|---|---|---|---|"]
+    for who in users + ["all"]:
+        s = V.sum_location([x for x in locs if who == "all" or x["user"] == who])
+        o = s["out_minutes"]
+        t, nb = s["time_out"], s["night_bathroom"]
+        lines.append(f"| {who} | {pct(o['away']['precision'])} / {pct(o['away']['recall'])} | "
+                     f"{pct(o['likely_out']['precision'])} / {pct(o['likely_out']['recall'])} | "
+                     f"{pct(o['either']['precision'])} / {pct(o['either']['recall'])} | "
+                     f"{s['labelled_out_minutes']:,} ({s['unobserved_out_minutes']:,}) | "
+                     f"{t['within_15_min']} of {t['days']} days (mean difference {t['mean_difference_min']} min) | "
+                     f"{nb['same']} of {nb['nights']} nights (BLE {nb['from_ble']}, labels {nb['from_labels']}) |")
+    lines += ["", "| day | resident | recorded | time out over the labelled minutes: twin / labels (min) | either: precision / recall | "
+              "night bathroom: BLE / labels |", "|---|---|---|---|---|---|"]
+    for x in sorted(locs, key=lambda x: (x["date"], x["user"])):
+        nb = x["night_bathroom"]
+        lines.append(f"| {x['date']} | {x['user']} | {x['coverage']:.0%} | {x['time_out']['from_twin']} / "
+                     f"{x['time_out']['from_labels']} | {pct(x['out_minutes']['either']['precision'])} / "
+                     f"{pct(x['out_minutes']['either']['recall'])} | "
+                     f"{'-' if nb is None else str(nb['from_ble']) + ' / ' + str(nb['from_labels'])} |")
+    return lines
 
 
 # ---- scoring against the labels ----
@@ -176,18 +266,31 @@ def routines_table() -> list[str]:
     return out
 
 
-def markdown(name: str, days, version: str, summary: dict, rows: list[dict], alerts: list) -> str:
-    head = (f"# Alert rules on the {name} days {days[0]}-{days[1]}\n\n"
-            f"Rules version `{version}`, made by `python -m backend.evaluate{' --final' if name == 'test' else ''}` "
-            f"on {date.today()}. Definitions: backend/evaluate.py.\n\n"
-            "| routine | windows | confirmed (of which not in the labels) | suppressed | raised normal | raised low | "
-            "false alerts | correct alerts | misses at home |\n|---|---|---|---|---|---|---|---|---|\n")
+SUMMARY_HEAD = ("| routine | windows | confirmed (of which not in the labels) | suppressed | raised normal | raised low | "
+                "false alerts | correct alerts | misses at home |\n|---|---|---|---|---|---|---|---|---|\n")
+
+
+def summary_lines(summary: dict) -> list[str]:
     lines = []
     for rid, s in summary.items():
         sup = ", ".join(f"{k} {v}" for k, v in sorted(s["suppressed_by"].items())) or "-"
         lines.append(f"| {rid} | {s['windows']} | {s['confirmed']} ({s['confirmed_but_not_happened']}) | "
                      f"{s['suppressed']} ({sup}) | {s['raised_normal']} | {s['raised_low']} | {s['false_alerts']} | "
                      f"{s['correct_alerts']} | {s['misses_at_home']} |")
+    return lines
+
+
+def markdown(name: str, days, version: str, summary: dict, rows: list[dict], alerts: list,
+             untouched: tuple | None = None, untouched_summary: dict | None = None, locs: list | None = None) -> str:
+    head = (f"# Alert rules on the {name} days {days[0]}-{days[1]}\n\n"
+            f"Rules version `{version}`, made by `python -m backend.evaluate{' --final' if name == 'test' else ''}` "
+            f"on {date.today()}. Definitions: backend/evaluate.py.\n\n"
+            + (LOOKED_AT_NOTE + "\n\n" if name == "test" else "")
+            + (f"### Days {days[0]}-{days[1]}\n\n" if untouched else "") + SUMMARY_HEAD)
+    lines = summary_lines(summary)
+    if untouched:
+        lines += ["", f"### Days {untouched[0]}-{untouched[1]} only (never looked at before)", "",
+                  SUMMARY_HEAD.rstrip("\n"), *summary_lines(untouched_summary)]
     detail = ["", "## Every window", "",
               "| routine | start (UTC) | twin | confidence / reasons | labelled minutes | out | unlabelled | span | verdict |",
               "|---|---|---|---|---|---|---|---|---|"]
@@ -203,7 +306,7 @@ def markdown(name: str, days, version: str, summary: dict, rows: list[dict], ale
     data_alerts = Counter(a.kind for a in alerts if a.status == "active" and a.kind not in
                           ("meal_not_confirmed", "medication_not_confirmed"))
     tail = ["", "## Data alerts raised", "", ", ".join(f"{k}: {v}" for k, v in sorted(data_alerts.items())) or "none",
-            "", *routines_table()]
+            *(location_lines(locs) if locs else []), "", *routines_table()]
     return head + "\n".join(lines) + "\n" + "\n".join(detail) + "\n" + "\n".join(tail) + "\n"
 
 
@@ -233,14 +336,27 @@ def main(argv=None) -> int:
     t_end = t0 + pd.Timedelta(days=days[1] - days[0] + 1) - pd.Timedelta(minutes=1)
     print(f"days {days[0]}-{days[1]}: {len(ev):,} events, rules {version}; estimating with the model ...")
     est = estimates(ev, t0, t_end)
-    windows, alerts = run(lim, stream(ev, est, t0, t_end))
+    ledger: dict = {}
+    windows, alerts = run(lim, stream(ev, est, t0, t_end), ledger)
     rows = [score(o, lb) for o in windows.values()]
     summary = summarize(rows)
+    untouched = untouched_summary = None
+    if args.final:
+        untouched = (LOOKED_AT[1] + 1, days[1])
+        cut = iso(t0 + pd.Timedelta(days=untouched[0] - days[0]))
+        untouched_summary = summarize([r for r in rows if r["start"] >= cut])
+    locs = locations(ledger, lb, M.MetricRules.from_settings(limits_mod.settings()))
     REPORTS.mkdir(parents=True, exist_ok=True)
     stem = REPORTS / f"alerts_{name}_{version}"
-    stem.with_suffix(".json").write_text(json.dumps({"days": list(days), "rules_version": version,
-                                                     "summary": summary, "windows": rows}, indent=2) + "\n")
-    md = markdown(name, days, version, summary, rows, alerts)
+    stem.with_suffix(".json").write_text(json.dumps({
+        "days": list(days), "rules_version": version, "summary": summary,
+        **({"looked_at_before": list(LOOKED_AT), "looked_at_note": LOOKED_AT_NOTE,
+            "untouched_days": list(untouched), "untouched_summary": untouched_summary} if args.final else {}),
+        "windows": rows,
+        "location": {"per_day": locs, "summary": {u: V.sum_location([x for x in locs if u == "all" or x["user"] == u])
+                                                  for u in sorted({x["user"] for x in locs}) + ["all"]}}},
+        indent=2, default=str) + "\n")
+    md = markdown(name, days, version, summary, rows, alerts, untouched, untouched_summary, locs)
     stem.with_suffix(".md").write_text(md)
     print(md.split("\n## Every window")[0])
     print(f"-> {stem}.md, .json")

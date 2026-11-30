@@ -823,5 +823,805 @@
       "correct_alert": false,
       "miss_at_home": false
     }
-  ]
+  ],
+  "location": {
+    "per_day": [
+      {
+        "user": "user1",
+        "date": "2022-06-02",
+        "coverage": 0.916,
+        "out_minutes": {
+          "away": {
+            "tp": 50,
+            "fp": 1,
+            "fn": 705,
+            "tn": 343,
+            "precision": 0.9804,
+            "recall": 0.0662
+          },
+          "likely_out": {
+            "tp": 694,
+            "fp": 0,
+            "fn": 61,
+            "tn": 344,
+            "precision": 1.0,
+            "recall": 0.9192
+          },
+          "either": {
+            "tp": 744,
+            "fp": 1,
+            "fn": 11,
+            "tn": 343,
+            "precision": 0.9987,
+            "recall": 0.9854
+          }
+        },
+        "labelled_out_minutes": 755,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 1099,
+          "from_labels": 755,
+          "from_twin": 745,
+          "observed_min": 51,
+          "estimated_min": 694,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-03",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 3,
+            "fn": 724,
+            "tn": 679,
+            "precision": 0.9189,
+            "recall": 0.0449
+          },
+          "likely_out": {
+            "tp": 721,
+            "fp": 0,
+            "fn": 37,
+            "tn": 682,
+            "precision": 1.0,
+            "recall": 0.9512
+          },
+          "either": {
+            "tp": 755,
+            "fp": 3,
+            "fn": 3,
+            "tn": 679,
+            "precision": 0.996,
+            "recall": 0.996
+          }
+        },
+        "labelled_out_minutes": 758,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-02T21:58:00.000000Z",
+            "2022-06-03T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 758,
+          "from_twin": 758,
+          "observed_min": 37,
+          "estimated_min": 721,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-04",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 575,
+            "tn": 0,
+            "precision": null,
+            "recall": 0.0
+          },
+          "likely_out": {
+            "tp": 575,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "either": {
+            "tp": 575,
+            "fp": 0,
+            "fn": 0,
+            "tn": 0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        },
+        "labelled_out_minutes": 575,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 575,
+          "from_labels": 575,
+          "from_twin": 575,
+          "observed_min": 0,
+          "estimated_min": 575,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-05",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "tn": 133,
+            "precision": 0.0,
+            "recall": null
+          },
+          "likely_out": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 134,
+            "precision": null,
+            "recall": null
+          },
+          "either": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 0,
+            "tn": 133,
+            "precision": 0.0,
+            "recall": null
+          }
+        },
+        "labelled_out_minutes": 0,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 134,
+          "from_labels": 0,
+          "from_twin": 1,
+          "observed_min": 1,
+          "estimated_min": 0,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-06",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 0,
+            "fn": 532,
+            "tn": 875,
+            "precision": 1.0,
+            "recall": 0.0584
+          },
+          "likely_out": {
+            "tp": 524,
+            "fp": 0,
+            "fn": 41,
+            "tn": 875,
+            "precision": 1.0,
+            "recall": 0.9274
+          },
+          "either": {
+            "tp": 557,
+            "fp": 0,
+            "fn": 8,
+            "tn": 875,
+            "precision": 1.0,
+            "recall": 0.9858
+          }
+        },
+        "labelled_out_minutes": 565,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-05T22:03:00.000000Z",
+            "2022-06-06T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 565,
+          "from_twin": 557,
+          "observed_min": 33,
+          "estimated_min": 524,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-07",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 2,
+            "fn": 735,
+            "tn": 670,
+            "precision": 0.9429,
+            "recall": 0.043
+          },
+          "likely_out": {
+            "tp": 729,
+            "fp": 0,
+            "fn": 39,
+            "tn": 672,
+            "precision": 1.0,
+            "recall": 0.9492
+          },
+          "either": {
+            "tp": 762,
+            "fp": 2,
+            "fn": 6,
+            "tn": 670,
+            "precision": 0.9974,
+            "recall": 0.9922
+          }
+        },
+        "labelled_out_minutes": 768,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 3,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-06T21:10:00.000000Z",
+            "2022-06-07T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 768,
+          "from_twin": 764,
+          "observed_min": 35,
+          "estimated_min": 729,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-08",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 6,
+            "fn": 749,
+            "tn": 651,
+            "precision": 0.85,
+            "recall": 0.0434
+          },
+          "likely_out": {
+            "tp": 742,
+            "fp": 0,
+            "fn": 41,
+            "tn": 657,
+            "precision": 1.0,
+            "recall": 0.9476
+          },
+          "either": {
+            "tp": 776,
+            "fp": 6,
+            "fn": 7,
+            "tn": 651,
+            "precision": 0.9923,
+            "recall": 0.9911
+          }
+        },
+        "labelled_out_minutes": 783,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 4,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-07T22:11:00.000000Z",
+            "2022-06-08T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 783,
+          "from_twin": 782,
+          "observed_min": 40,
+          "estimated_min": 742,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-02",
+        "coverage": 0.916,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 6,
+            "fn": 378,
+            "tn": 443,
+            "precision": 0.8462,
+            "recall": 0.0803
+          },
+          "likely_out": {
+            "tp": 328,
+            "fp": 0,
+            "fn": 83,
+            "tn": 449,
+            "precision": 1.0,
+            "recall": 0.7981
+          },
+          "either": {
+            "tp": 361,
+            "fp": 6,
+            "fn": 50,
+            "tn": 443,
+            "precision": 0.9837,
+            "recall": 0.8783
+          }
+        },
+        "labelled_out_minutes": 411,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 860,
+          "from_labels": 411,
+          "from_twin": 367,
+          "observed_min": 39,
+          "estimated_min": 328,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-03",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 16,
+            "fp": 3,
+            "fn": 192,
+            "tn": 1229,
+            "precision": 0.8421,
+            "recall": 0.0769
+          },
+          "likely_out": {
+            "tp": 187,
+            "fp": 0,
+            "fn": 21,
+            "tn": 1232,
+            "precision": 1.0,
+            "recall": 0.899
+          },
+          "either": {
+            "tp": 203,
+            "fp": 3,
+            "fn": 5,
+            "tn": 1229,
+            "precision": 0.9854,
+            "recall": 0.976
+          }
+        },
+        "labelled_out_minutes": 208,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-02T21:58:00.000000Z",
+            "2022-06-03T07:39:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 208,
+          "from_twin": 206,
+          "observed_min": 19,
+          "estimated_min": 187,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-04",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 2,
+            "fn": 731,
+            "tn": 673,
+            "precision": 0.9444,
+            "recall": 0.0444
+          },
+          "likely_out": {
+            "tp": 724,
+            "fp": 0,
+            "fn": 41,
+            "tn": 675,
+            "precision": 1.0,
+            "recall": 0.9464
+          },
+          "either": {
+            "tp": 758,
+            "fp": 2,
+            "fn": 7,
+            "tn": 673,
+            "precision": 0.9974,
+            "recall": 0.9908
+          }
+        },
+        "labelled_out_minutes": 765,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 4,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-03T23:39:00.000000Z",
+            "2022-06-04T07:39:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 765,
+          "from_twin": 760,
+          "observed_min": 36,
+          "estimated_min": 724,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-05",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 793,
+            "tn": 630,
+            "precision": 1.0,
+            "recall": 0.021
+          },
+          "likely_out": {
+            "tp": 785,
+            "fp": 0,
+            "fn": 25,
+            "tn": 630,
+            "precision": 1.0,
+            "recall": 0.9691
+          },
+          "either": {
+            "tp": 802,
+            "fp": 0,
+            "fn": 8,
+            "tn": 630,
+            "precision": 1.0,
+            "recall": 0.9901
+          }
+        },
+        "labelled_out_minutes": 810,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 5,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-04T22:44:00.000000Z",
+            "2022-06-05T06:13:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 810,
+          "from_twin": 802,
+          "observed_min": 17,
+          "estimated_min": 785,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-06",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 765,
+            "tn": 658,
+            "precision": 1.0,
+            "recall": 0.0217
+          },
+          "likely_out": {
+            "tp": 752,
+            "fp": 0,
+            "fn": 30,
+            "tn": 658,
+            "precision": 1.0,
+            "recall": 0.9616
+          },
+          "either": {
+            "tp": 769,
+            "fp": 0,
+            "fn": 13,
+            "tn": 658,
+            "precision": 1.0,
+            "recall": 0.9834
+          }
+        },
+        "labelled_out_minutes": 782,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-05T22:02:00.000000Z",
+            "2022-06-06T06:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 782,
+          "from_twin": 769,
+          "observed_min": 17,
+          "estimated_min": 752,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-07",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 1,
+            "fn": 255,
+            "tn": 1150,
+            "precision": 0.9714,
+            "recall": 0.1176
+          },
+          "likely_out": {
+            "tp": 243,
+            "fp": 0,
+            "fn": 46,
+            "tn": 1151,
+            "precision": 1.0,
+            "recall": 0.8408
+          },
+          "either": {
+            "tp": 277,
+            "fp": 1,
+            "fn": 12,
+            "tn": 1150,
+            "precision": 0.9964,
+            "recall": 0.9585
+          }
+        },
+        "labelled_out_minutes": 289,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 8,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-06T21:11:00.000000Z",
+            "2022-06-07T07:02:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 289,
+          "from_twin": 278,
+          "observed_min": 35,
+          "estimated_min": 243,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-08",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 43,
+            "fp": 4,
+            "fn": 277,
+            "tn": 1116,
+            "precision": 0.9149,
+            "recall": 0.1344
+          },
+          "likely_out": {
+            "tp": 254,
+            "fp": 0,
+            "fn": 66,
+            "tn": 1120,
+            "precision": 1.0,
+            "recall": 0.7937
+          },
+          "either": {
+            "tp": 297,
+            "fp": 4,
+            "fn": 23,
+            "tn": 1116,
+            "precision": 0.9867,
+            "recall": 0.9281
+          }
+        },
+        "labelled_out_minutes": 320,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-07T22:13:00.000000Z",
+            "2022-06-08T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 320,
+          "from_twin": 301,
+          "observed_min": 47,
+          "estimated_min": 254,
+          "model_out_home": 0
+        }
+      }
+    ],
+    "summary": {
+      "user1": {
+        "days": 7,
+        "out_minutes": {
+          "away": {
+            "tp": 184,
+            "fp": 13,
+            "fn": 4020,
+            "tn": 3351,
+            "precision": 0.934,
+            "recall": 0.0438
+          },
+          "likely_out": {
+            "tp": 3985,
+            "fp": 0,
+            "fn": 219,
+            "tn": 3364,
+            "precision": 1.0,
+            "recall": 0.9479
+          },
+          "either": {
+            "tp": 4169,
+            "fp": 13,
+            "fn": 35,
+            "tn": 3351,
+            "precision": 0.9969,
+            "recall": 0.9917
+          }
+        },
+        "labelled_out_minutes": 4204,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 4,
+          "same": 0,
+          "from_ble": 10,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 7,
+          "within_15_min": 7,
+          "mean_difference_min": -3.1
+        }
+      },
+      "user2": {
+        "days": 7,
+        "out_minutes": {
+          "away": {
+            "tp": 194,
+            "fp": 16,
+            "fn": 3391,
+            "tn": 5899,
+            "precision": 0.9238,
+            "recall": 0.0541
+          },
+          "likely_out": {
+            "tp": 3273,
+            "fp": 0,
+            "fn": 312,
+            "tn": 5915,
+            "precision": 1.0,
+            "recall": 0.913
+          },
+          "either": {
+            "tp": 3467,
+            "fp": 16,
+            "fn": 118,
+            "tn": 5899,
+            "precision": 0.9954,
+            "recall": 0.9671
+          }
+        },
+        "labelled_out_minutes": 3585,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 6,
+          "same": 2,
+          "from_ble": 19,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 7,
+          "within_15_min": 5,
+          "mean_difference_min": -14.6
+        }
+      },
+      "all": {
+        "days": 14,
+        "out_minutes": {
+          "away": {
+            "tp": 378,
+            "fp": 29,
+            "fn": 7411,
+            "tn": 9250,
+            "precision": 0.9287,
+            "recall": 0.0485
+          },
+          "likely_out": {
+            "tp": 7258,
+            "fp": 0,
+            "fn": 531,
+            "tn": 9279,
+            "precision": 1.0,
+            "recall": 0.9318
+          },
+          "either": {
+            "tp": 7636,
+            "fp": 29,
+            "fn": 153,
+            "tn": 9250,
+            "precision": 0.9962,
+            "recall": 0.9804
+          }
+        },
+        "labelled_out_minutes": 7789,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 10,
+          "same": 2,
+          "from_ble": 29,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 14,
+          "within_15_min": 12,
+          "mean_difference_min": -8.9
+        }
+      }
+    }
+  }
 }

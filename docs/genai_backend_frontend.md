@@ -424,3 +424,60 @@ debounce; source and provenance shown everywhere).
 | The panel in Chrome (headless, light and dark, fresh profile) | Claude | banner, summary, three charts, the metrics table and the confusion matrix render; found and fixed: the 24 June stub drawn as a drop to 0 %, column headers broken mid-word, differences in hours with two decimals |
 | /api/validation's speed | Claude | 0.9 s for 32 stored days the first time, then cached |
 | The panel by eye, hover, and choices 1-4 | Alex | to do |
+
+## Session 1, continued: 30 Nov 2026, S5 review
+
+### What Alex decided
+1. Validate the location-based metrics against the labels too, in the panel and the evaluation:
+   time out of home (BLE away + hall rule) against labelled OUT HOME minutes per day; minute-level
+   precision/recall of "likely out" and of BLE "away" against OUT HOME; night bathroom visits (BLE,
+   debounced) against labelled BATHROOM ACTIVITY episodes inside the labelled sleep span. Labels are
+   read only in backend/validation.py.
+2. A table reconciling the accuracy figures (README 87 %, panel 84.9 % and 89.7 %, e2e 92.4 %) in
+   docs/backend.md and report_alignment.md.
+3. Then `make eval-test` once on days 48-62 for the frozen rules afde6e4ed388, the report stating
+   that days 48-52 were looked at before (choice 2). Keep the PR a draft.
+
+### What Claude did
+- backend/validation.py: `location()` (precision/recall of away, likely out and either; time out and
+  the model's OUT HOME over the day's labelled minutes; BLE visits and labelled bathroom episodes in
+  the labelled sleep span), `location_day()` for any ledger, `sum_location()`. The comparison table
+  now names each metric's source and compares time out of home too.
+- **Corrected an S5 error:** the "night bathroom visits from the labels" row of S5 counted *BLE*
+  visits inside the labelled sleep span, not labelled bathroom episodes. It now counts the labelled
+  episodes.
+- **Found a flaw in the first version of the time-out comparison** (on days 41-47): it compared the
+  twin's whole-day time out with the labels' OUT HOME minutes, which only exist where labels exist.
+  user1's labels have a 36-hour gap after a night out (4 June 09:34 to 5 June 21:45), so 4 June read
+  "1,440 min out vs 575". Time out and the model's OUT HOME are now counted over the day's labelled,
+  recorded minutes only, like the precision and recall (test added).
+- backend/evaluate.py collects the minute ledger of its offline run and reports the same location
+  scores per Madrid day (days recorded for >= 50 %), with labels from the dataset turned into label
+  changes as the replay publishes them. The test report now carries the note that days 48-52 were
+  looked at during S2 (LOOKED_AT) and an alert summary for the untouched days 53-62 alone. The rules
+  version is unchanged (evaluate.py and validation.py are not in its hash).
+- `make eval-validation` re-run (allowed as often as needed) to exercise the code before the
+  one-time test run: the alert results are identical; the report gained the location section.
+- The panel: a "Location (BLE) against the labels" table, the twin's source under each metric.
+- The reconciliation table (docs/backend.md "Accuracy figures: which is which", report_alignment.md)
+  and report-alignment rows 18 (quote accuracy with its definition) and 19 (night bathroom visits
+  cannot be validated; time out is inferred from BLE silence).
+
+### What the location check shows
+| | days 41-47 (both) | days 48-62 (both) |
+|---|---|---|
+| BLE "away": precision / recall | 92.9 % / 4.9 % | 81.6 % / 4.2 % |
+| hall rule "likely out": precision / recall | 100.0 % / 93.2 % | 92.8 % / 88.6 % |
+| either (the twin's time out) | 99.6 % / 98.0 % | 92.3 % / 92.7 % |
+| time out within 15 min of the labels | 12 of 14 days | 19 of 32 days |
+| night bathroom visits, BLE / labels | 29 / 0 | 19 / 0 |
+- Time out of home is almost entirely the hall rule's inference; BLE "away" is rare.
+- The labels contain no bathroom trip inside labelled sleep, so night bathroom visits cannot be
+  validated with them (proposed as a limitation, row 19).
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 162 passed, 1 skipped (new: per-reading precision/recall, unrecorded and unlabelled minutes left out, labelled-minutes-only time out, bathroom in the labelled sleep, no labelled sleep, summing days) |
+| `make eval-validation` | Claude | alert results identical to the frozen report (34 windows, 0 false alerts); location section as above |
+| The panel in Chrome (headless, light) | Claude | the location table and the sources render |
