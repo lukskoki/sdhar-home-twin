@@ -48,9 +48,11 @@ function locationBlock(r) {
   // the backend words it: "away · BLE" (observed) and "likely out · last seen hallway" (estimated) never mix
   const loc = r.location;
   const [main, ...rest] = r.location_label.split(" · ");
+  const observed = loc.provenance === "observed";
   return `<div class="label">Room ${prov(loc.provenance)}</div>
-    <div class="value${loc.provenance === "observed" ? "" : " unsure"}">${esc(main)}</div>
-    <div class="small">${esc(rest.join(" · "))}${rest.length ? " · " : ""}${esc(r.observability.why)}</div>`;
+    <div class="value${observed ? "" : " unsure"}">${esc(main)}${rest.length
+      ? ` <span class="small muted">· ${esc(rest.join(" · "))}</span>` : ""}</div>
+    ${observed ? "" : `<div class="small">${esc(r.observability.why)}</div>`}`;
 }
 
 function residentTile(r) {
@@ -105,12 +107,42 @@ function fmtValue(type, v) {
   return `${Math.round(v * 10) / 10}${unit}`;
 }
 
-function render(s) {
+const SEV = { critical: ["✕", "critical"], serious: ["!", "serious"], warning: ["▲", "check"] };
+
+function alertCard(a) {
+  const [icon, word] = SEV[a.severity] || ["•", a.severity];
+  const conf = a.confidence === "low"
+    ? `<span class="conf-badge low" title="${esc(a.reasons.join("; "))}">low confidence</span>`
+    : `<span class="conf-badge">normal confidence</span>`;
+  return `<article class="alert ${esc(a.severity)}${a.level === "notice" ? " notice" : ""}">
+    <span class="sev ${esc(a.severity)}"><i class="icon" aria-hidden="true">${icon}</i>${esc(a.level === "notice" ? "notice" : word)}</span>
+    <span class="title">${esc(a.title)}</span>
+    <span class="when">raised ${time(a.raised_at)}</span>
+    <div class="text">${esc(a.text)}</div>
+    <div class="meta">${conf}${a.reasons.length ? ` · ${esc(a.reasons.join("; "))}` : ""}</div>
+  </article>`;
+}
+
+function renderAlerts(s, recent) {
+  $("alerts").innerHTML = s.alerts.length ? s.alerts.map(alertCard).join("")
+    : `<p class="ok-line">${status("good", "No active alerts")}</p>`;
+  const open = (s.watching || []).filter((o) => o.status === "open");
+  $("watching").textContent = open.length
+    ? "Watching: " + open.map((o) => `${o.user} ${o.activity.toLowerCase()} ${clockTime(o.start)}–${clockTime(o.end)} (${o.seen}/${o.seen_min} min seen, until ${clockTime(o.deadline)})`).join(" · ")
+    : "";
+  recent = recent || [];
+  $("recent-summary").textContent = `Recently resolved (${recent.length})`;
+  $("recent").innerHTML = recent.map((a) => `<li><strong>${esc(a.title)}</strong> · ${esc(a.resolution || a.status)}
+    · ${time(a.resolved_at)}</li>`).join("");
+}
+
+function render(s, recent) {
   $("sim-time").textContent = s.now ? time(s.now) : "waiting for the replay";
   const c = s.clock || {};
   $("replay").textContent = s.run_id
     ? `day ${c.day ?? "?"} · ${c.speed ?? "?"}× · run ${s.run_id}${c.paused ? " · paused" : ""}`
     : "–";
+  renderAlerts(s, recent);
   $("residents").innerHTML = s.residents.map(residentTile).join("");
   renderHealth(s.health, s.residents);
 }
@@ -120,7 +152,7 @@ function connect() {
   ws.onopen = () => { $("conn").innerHTML = `<span class="dot"></span>live`; };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "state") render(msg.state);
+    if (msg.type === "state") render(msg.state, msg.recent_alerts);
   };
   ws.onclose = () => {
     $("conn").innerHTML = `<span class="dot off"></span>reconnecting`;
@@ -128,5 +160,5 @@ function connect() {
   };
 }
 
-fetch("/api/state").then((r) => r.json()).then(render).catch(() => {});
+fetch("/api/state").then((r) => r.json()).then((s) => render(s, [])).catch(() => {});
 connect();

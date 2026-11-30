@@ -3,6 +3,7 @@
   GET  /api/state     the twin's state now: residents, the model's estimates, data quality
   GET  /api/status    is the service up, is it connected, how many messages it has read
   GET  /api/limits    every limit the rules use, and where each comes from
+  GET  /api/alerts    the active alerts, or the history (?status=resolved|closed|active, ?limit=)
   WS   /ws            pushes the state whenever it changes (at most service.ws_pushes_per_s a second)
   GET  /              the dashboard (frontend/), times shown in Europe/Madrid
 """
@@ -16,6 +17,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 from backend.service import TwinService
+from backend.store import recent_alerts
 from backend.twin import views
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -36,6 +38,12 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
     def limits() -> dict:
         return asdict(service.limits)
 
+    @app.get("/api/alerts", summary="Active alerts now, or the stored history")
+    def alerts(status: str | None = None, limit: int = 50) -> dict:
+        if status is None:
+            return {"active": views.active_alerts(service.state), "recent": list(service.recent)}
+        return {"alerts": recent_alerts(service.store.path, limit=limit, status=status)}
+
     @app.websocket("/ws")
     async def ws(socket: WebSocket) -> None:
         await socket.accept()
@@ -44,7 +52,8 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
             while True:
                 if service.version != seen:
                     seen = service.version
-                    await socket.send_json({"type": "state", "state": views.state(service.state)})
+                    await socket.send_json({"type": "state", "state": views.state(service.state),
+                                            "recent_alerts": list(service.recent)})
                 await asyncio.sleep(1.0 / pushes_per_s)
         except (WebSocketDisconnect, RuntimeError):
             return

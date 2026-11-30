@@ -4,6 +4,8 @@
   ledger   one row per resident and simulated minute: what the twin saw (from the transition) and
            the model's estimate for that minute (added when it arrives, which is a little later)
   health   every gap: house gap, ambient outage, a resident not detected, a stale sensor
+  alerts   every alert, raised, resolved or closed (a replayed day replaces its alerts by id)
+  occurrences  every judged routine window: seen, suppressed or raised
   truth    the dataset's labels (true_activity), for the validation view only. Nothing that feeds
            the state or the care metrics reads this table.
 
@@ -35,6 +37,14 @@ CREATE TABLE IF NOT EXISTS health (
   run_id INTEGER NOT NULL, kind TEXT NOT NULL, user TEXT NOT NULL DEFAULT '', sensor TEXT NOT NULL DEFAULT '',
   start TEXT NOT NULL, detected_at TEXT, end_ts TEXT, reading TEXT, last_room TEXT,
   PRIMARY KEY (run_id, kind, user, sensor, start));
+CREATE TABLE IF NOT EXISTS alerts (
+  id TEXT PRIMARY KEY, run_id INTEGER, kind TEXT, level TEXT, severity TEXT, title TEXT, text TEXT,
+  confidence TEXT, reasons TEXT, user TEXT, sensor TEXT, activity TEXT, since TEXT, deadline TEXT,
+  raised_at TEXT, status TEXT, resolved_at TEXT, resolution TEXT);
+CREATE TABLE IF NOT EXISTS occurrences (
+  routine_id TEXT NOT NULL, start TEXT NOT NULL, run_id INTEGER, user TEXT, activity TEXT, level TEXT,
+  deadline TEXT, status TEXT, seen INTEGER, seen_min INTEGER, confidence TEXT, reasons TEXT,
+  evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (routine_id, start));
 CREATE TABLE IF NOT EXISTS truth (
   user TEXT NOT NULL, ts TEXT NOT NULL, activity TEXT, PRIMARY KEY (user, ts));
 """
@@ -63,6 +73,12 @@ def _upsert(table: str, key: list[str], cols: list[str]) -> str:
 
 LEDGER_OBS = _upsert("ledger", ["run_id", "user", "minute"], OBS_COLS)
 LEDGER_EST = _upsert("ledger", ["run_id", "user", "minute"], EST_COLS)
+ALERT_COLS = ["run_id", "kind", "level", "severity", "title", "text", "confidence", "reasons", "user", "sensor",
+              "activity", "since", "deadline", "raised_at", "status", "resolved_at", "resolution"]
+ALERTS = _upsert("alerts", ["id"], ALERT_COLS)
+OCC_COLS = ["run_id", "user", "activity", "level", "deadline", "status", "seen", "seen_min", "confidence", "reasons",
+            "evaluated_at", "seen_later_at"]
+OCCURRENCES = _upsert("occurrences", ["routine_id", "start"], OCC_COLS)
 HEALTH = _upsert("health", ["run_id", "kind", "user", "sensor", "start"], ["detected_at", "end_ts", "reading", "last_room"])
 
 
@@ -97,7 +113,16 @@ class Store:
         if gaps:
             c.executemany(HEALTH, [(run, g.kind, g.user or "", g.sensor or "", iso(g.start), iso(g.detected_at),
                                     iso(g.end), g.reading, g.last_room) for g in gaps])
-        self.pending += len(o.closed_minutes) + len(o.estimates) + len(gaps) + int(o.new_run)
+        if o.alerts:
+            c.executemany(ALERTS, [(a.id, a.run_id, a.kind, a.level, a.severity, a.title, a.text, a.confidence,
+                                    json.dumps(list(a.reasons)), a.user, a.sensor, a.activity, iso(a.since),
+                                    iso(a.deadline), iso(a.raised_at), a.status, iso(a.resolved_at), a.resolution)
+                                   for a in o.alerts])
+        if o.occurrences:
+            c.executemany(OCCURRENCES, [(x.routine_id, iso(x.start), run, x.user, x.activity, x.level, iso(x.deadline),
+                                         x.status, x.seen, x.seen_min, x.confidence, json.dumps(list(x.reasons)),
+                                         iso(x.evaluated_at), iso(x.seen_later_at)) for x in o.occurrences])
+        self.pending += len(o.closed_minutes) + len(o.estimates) + len(gaps) + len(o.alerts) + int(o.new_run)
 
     def add_truth(self, user: str, ts: datetime, activity: str | None) -> None:
         """A true_activity message: validation only."""
@@ -114,3 +139,17 @@ class Store:
     def close(self) -> None:
         self.conn.commit()
         self.conn.close()
+
+
+def recent_alerts(path: Path | str, limit: int = 20, status: str | None = None) -> list[dict]:
+    """The newest alerts in the history (by when they were raised or resolved), for the dashboard."""
+    with connect(path, readonly=True) as conn:
+        q = "SELECT * FROM alerts" + (" WHERE status = ?" if status else "") + \
+            " ORDER BY COALESCE(resolved_at, raised_at) DESC LIMIT ?"
+        rows = conn.execute(q, ((status,) if status else ()) + (limit,)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["reasons"] = json.loads(d["reasons"] or "[]")
+        out.append(d)
+    return out

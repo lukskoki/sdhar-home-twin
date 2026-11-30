@@ -20,6 +20,18 @@
   </header>
 
   <main>
+    <section aria-labelledby="alerts-h" class="alerts-section">
+      <h2 id="alerts-h">Alerts</h2>
+      <p class="hint">For a person to look at: the twin never acts on its own. An alert holds itself back when the twin
+        could not observe (a gap, the resident out, the model unsure), and says so when its confidence is low.</p>
+      <div id="alerts"></div>
+      <div id="watching" class="small muted"></div>
+      <details id="recent-box">
+        <summary id="recent-summary">Recently resolved</summary>
+        <ul id="recent" class="recent"></ul>
+      </details>
+    </section>
+
     <section aria-labelledby="now-h">
       <h2 id="now-h">Now</h2>
       <div id="residents" class="tiles"></div>
