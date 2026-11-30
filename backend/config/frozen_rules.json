@@ -1,0 +1,7 @@
+{
+  "rules_version": "07f01d08498f",
+  "frozen_on": "2026-11-30",
+  "validated_on_days": [41, 47],
+  "report": "backend/reports/alerts_validation_07f01d08498f.md",
+  "note": "Alert-rule decisions are made on days 41-47 only. Changing a rule changes this version: re-run python -m backend.evaluate, review, and freeze the new version here. Days 48-62: python -m backend.evaluate --final, once per version."
+}

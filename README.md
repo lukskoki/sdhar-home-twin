@@ -116,5 +116,8 @@ common/                shared by replay and ml: dataset preparation (data.py), s
                        paths and names (schema.py), MQTT topics and messages (bus.py)
 ```
 
+Offline tasks of the backend (baselines, evaluating the alert rules on the validation days): `Makefile`,
+explained in [docs/backend.md](docs/backend.md#evaluating-the-alert-rules).
+
 Tests: `python -m pytest ml/tests replay/tests backend/tests` (the Python setup is in [ml/README.md](ml/README.md);
 the backend's in [docs/backend.md](docs/backend.md)).

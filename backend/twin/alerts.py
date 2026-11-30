@@ -20,10 +20,12 @@ one occurrence per day:
                            unsure about, or a stale relevant sensor in a room the resident was observed in
                            touched the span;
 
-Minutes the model was unsure about (status not ok) lower the confidence but never suppress: the twin
-did observe them, the model only could not classify them. Counting them as unobserved, as first built,
-suppressed almost every medication window on the replay days (one unsure minute in a 3-hour window
-is enough when one minute of TAKE MEDS confirms a dose).
+The principle: unobserved suppresses, uncertain raises with low confidence. Unobserved means the twin
+had no data to judge from (a gap, the resident out of range, no estimate at all), so it cannot tell
+whether the activity happened and says nothing. Uncertain means the data was there and the model
+looked but could not decide (status not ok); the missing confirmation is then information about a
+home the twin could see, so the alert is raised, marked low confidence with the reason. It is the
+twin's usual split between unknown and estimated (docs/backend.md, "Alerts").
 4. seen later: a raised one stays watched until the midpoint between its deadline and the next window
              start of the same resident and activity (monitored or not); if the model shows the activity
              for enough minutes by then, the alert is resolved ("seen later"). Otherwise it stays

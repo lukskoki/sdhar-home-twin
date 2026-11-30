@@ -74,7 +74,7 @@ decided, and what was checked. One section per session, newest last.
 | Choice | Why |
 |---|---|
 | A window is judged when the model's estimates have reached its deadline, not one clock tick after it (wait at most `estimate_wait_s` = 2 h) | At 3600× one clock message moves time 30 minutes before the model has sent those minutes; judging on time alone would raise alerts for meals the model was about to report |
-| Minutes the model is unsure about lower the confidence, never suppress; minutes with no estimate at all count as unobserved | First built as "unobserved": on days 48-52 a single unsure minute suppressed the 3-hour medication window, so a notice could almost never fire (it suppressed a night with a labelled dose) |
+| Minutes the model is unsure about lower the confidence, never suppress; minutes with no estimate at all count as unobserved | Justified by principle (see the S2 review below): unobserved suppresses, uncertain raises with low confidence. *Correction:* first justified here by a look at days 48-52, the model's test days, which should not have been used for a rule decision |
 | A raised routine alert stays active until the same routine's next window opens, then expires (kept in the history) | First built to expire at the seen-later horizon: the breakfast alert of 11 June then lived 50 simulated minutes, too short for a carer to see |
 | An ambient outage also counts as unobserved time for a window | The kitchen and dining sensors that show a meal are silent, so the model is blind |
 | A not-detected-long alert is not raised during a house gap | The house gap explains the BLE silence (root cause) |
@@ -84,8 +84,58 @@ decided, and what was checked. One section per session, newest last.
 | Check | By | Result |
 |---|---|---|
 | `python -m pytest backend/tests` | Claude | 80 passed (1 skipped without the dataset) |
-| Days 48-52 at 3600×: every judged window against the labels | Claude | 12 seen, 17 suppressed (resident out per the labels, or user1's day without BLE), 2 raised, both right per the labels: user1 slept through breakfast on 11 June; the model missed user2's dose on 13 June (low-confidence notice) |
+| Days 48-52 at 3600×: every judged window against the labels | Claude | 12 seen, 17 suppressed (resident out per the labels, or user1's day without BLE), 2 raised: user1 slept through breakfast on 11 June (correct alert); user2's notice on 13 June is a **false alert**, because the labels show the dose was taken and the model missed it. *Correction:* Claude first reported both as matching the labels |
 | `mosquitto_sub -t 'home/twin/#'` | Claude | resident state, health and the active alerts arrive, retained |
 | Dashboard with the breakfast alert of 11 June | Claude | renders; live over the WebSocket |
 | The ML service's warning "wristband silent for inf min" after a seek | Claude | shown verbatim as designed; the "inf" is the ML service's text, reported to its owner, not changed here |
 | The S2 choices above | Alex | to do |
+
+## Session 1, continued: 30 Nov 2026, review of S2 and the validation of the alert rules
+
+### What Alex decided
+- S2 choices 1 (judge when the estimates have caught up) and 3 (an alert stays active until the next
+  window opens) are accepted.
+- Choice 2 keeps its rule, but is justified by principle, not by a replay result: **unobserved (no
+  data) suppresses; uncertain (data, model unsure) raises with low confidence.**
+- The 13 June medication notice is a **false alert**: the labels say the dose was taken. Claude had
+  called it a match; the framing is corrected here, in docs/backend.md and in the PR.
+- Days 48-62 are the model's test days. From now on alert-rule decisions are made on days 41-47
+  only, with an offline evaluation; the rules are frozen after it, and 48-62 is evaluated once per
+  rule version, guarded.
+
+### Days 48-52 were already looked at
+Before this rule, Claude played days 48-52 (test days) at 3600× and compared every judged window with
+the labels. That look shaped choice 2: an earlier version, where unsure minutes counted as unobserved,
+suppressed a medication window there. So days 48-52 are no longer untouched for choice 2. The rule is
+kept anyway, because:
+- it now follows from a principle the twin already applies to every value (unknown vs estimated),
+  not from that result;
+- the alternative ("unsure is unobserved") contradicts that principle. With a 1-minute seen rule, a
+  single unsure minute would make a medication window impossible to judge, whatever the days;
+- on the validation days 41-47 (below) the rule raised 2 windows, both low confidence and both
+  correct, with no false alert.
+When the test days are scored (`make eval-test`), that report has to say that days 48-52 were looked
+at during S2. The 13 June false alert is part of those days.
+
+### What Claude did
+- Corrected the framing in docs/backend.md (principle, false alert) and replaced the 48-52 numbers
+  there with the validation results.
+- `backend/evaluate.py`: the alert rules offline on recorded days. The recorded events go through the
+  replay's message format; the model's estimates come from `ml.predict` on the same events; both
+  run through `parse()` and `transition()`. Each window is then scored against the labels: confirmed,
+  suppressed by reason, raised normal/low, false alerts, correct alerts, misses at home.
+- Prepared days 41-47 as their own dataset (`DTE_DATA_DIR=data/validation`, not in git) and ran it.
+- `backend/rules.py`: the rule version, a hash of the rule code, settings, baselines and the model's
+  limits. It was frozen in `backend/config/frozen_rules.json` as `07f01d08498f`, and a test fails when
+  the rules change. The first frozen version, `bfbf47f6ab5b`, was replaced before commit: the only
+  change was alerts.py's docstring (now the principle), and the results were identical.
+- `make eval-test` (`python -m backend.evaluate --final`) for days 48-62. It refuses unfrozen rules
+  and a version it has already scored (`backend/reports/test_runs.json`). It has not been run.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| Days 41-47, rules `07f01d08498f` ([report](../backend/reports/alerts_validation_07f01d08498f.md)) | Claude | 41 windows: 26 confirmed (4 not in the labels), 13 suppressed (all "likely out"), 2 raised (low), **0 false alerts**, 2 correct alerts, 1 miss at home (user2's dose on 5 June "confirmed" by the model without a labelled dose) |
+| Observation for Alex, not acted on | Claude | user1's breakfast (window 05:56-05:59) is 3-4 labelled minutes right before leaving: 6 of its 7 windows are suppressed as likely out, and the 5-minute rule could not confirm it even when the labels show it. A rule change would be decided on 41-47 and re-frozen |
+| `python -m pytest backend/tests` | Claude | 87 passed, 1 skipped (the guard, the freeze and the scoring definitions have tests) |
+| The validation results and the open observation | Alex | to do |

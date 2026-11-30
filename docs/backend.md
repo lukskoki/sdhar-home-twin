@@ -89,18 +89,64 @@ and 1 for a dose. The outcomes:
 A raised alert resolves if the activity is seen later, up to the midpoint to the next window of the
 same kind. Otherwise it stays active until the next day's window opens, then expires.
 
-Two choices differ from the old shadow, both found on the replay days:
+**Unobserved suppresses; uncertain raises with low confidence.** This is the principle behind the
+outcomes above. It is the same split the twin makes everywhere between *unknown* and *estimated*:
 
-- **The model's unsure minutes lower the confidence but never suppress.** Counted as unobserved, a
-  single unsure minute in a 3-hour window suppressed the medication notice. The twin did observe those
-  minutes; the model only could not classify them.
-- **A window is judged when the model's estimates have caught up with its deadline**, not one clock
-  tick after it. At 3600× one clock message moves 30 minutes, before the model has sent those minutes.
-  Without estimates for 2 h after the deadline, the missing minutes count as unobserved.
+- **Unobserved** means the twin had no data to judge from: a house gap, an ambient outage, the
+  resident out of range (likely out, BLE lost, location unknown), or no estimate from the model at
+  all. It cannot tell whether the meal or dose happened, so it stays silent.
+- **Uncertain** means the data was there and the model looked, but could not decide (status not ok).
+  The missing confirmation is then real information about a home the twin could see. So the alert is
+  raised, marked low confidence, with the reason ("model unsure for N min").
 
-On days 48-52 at 3600×: 12 windows seen, 17 suppressed (all but one by the resident being out, which
-the labels confirm, or by user1's day without BLE), and 2 raised. user1 slept through breakfast on
-11 June, and the model missed user2's labelled dose on 13 June (raised as a low-confidence notice).
+The old shadow had no "model unsure" status, so this case is new. A window is also judged when the
+model's estimates have caught up with its deadline, not one clock tick after it. At 3600× one clock
+message moves 30 minutes, before the model has sent those minutes. Without estimates for 2 h after
+the deadline, the missing minutes count as unobserved.
+
+## Evaluating the alert rules
+
+Alert-rule decisions are made on the **validation days 41-47 only**. The baselines come from days
+1-40; days 48-62 are the model's test days and what the replay shows.
+
+```bash
+make eval-validation   # python -m backend.evaluate on days 41-47; as often as needed
+make eval-test         # days 48-62: once per frozen rule version
+```
+
+Each needs the cleaned dataset of its days, kept apart from `data/` (the ml tests take `data/clean/` to
+be all 62 days). For the validation days: put `DAY_41.zip` ... `DAY_47.zip` in
+`data/validation/raw/SDHAR-HOME/`, then run `DTE_DATA_DIR=data/validation python -m common.data`. The
+test days work the same way (`TEST_DATA=...`). The model must be importable (LightGBM).
+
+The evaluation runs the same code as the live twin. The recorded events go through the replay's
+message format with a clock every 30 simulated seconds. The model's estimates come from `ml.predict`
+on the same events, which is what the live service computes. Everything goes through `parse()` and
+`transition()`. Each judged window is then compared with the labels over its span:
+
+- **False alert:** raised, but the labels show the activity happened (at least the seen rule's
+  minutes).
+- **Correct alert:** raised, and the labels show it did not happen.
+- **Miss at home:** the labels show it did not happen while the resident was home the whole span,
+  but the twin confirmed it or suppressed it.
+
+The rules are **frozen** in `backend/config/frozen_rules.json`, as a hash of the rule code, the
+settings, the baselines and the model's limits (`backend/rules.py`). `backend/tests/test_rules.py`
+fails when a rule changes without being re-validated and re-frozen. `make eval-test` refuses unfrozen
+rules, and refuses a rule version it has already scored (`backend/reports/test_runs.json`, in git).
+
+Days 41-47, rules `07f01d08498f`
+([report](../backend/reports/alerts_validation_07f01d08498f.md)): 41 windows.
+
+| | windows | confirmed (not in the labels) | suppressed (likely out) | raised low | false alerts | correct alerts | misses at home |
+|---|---|---|---|---|---|---|---|
+| all six routines | 41 | 26 (4) | 13 | 2 | 0 | 2 | 1 |
+
+There were no false alerts. Both raised windows were right: user2 took no dose on 2 June and ate no
+breakfast on 3 June. The one miss at home is user2's dose on 5 June, which the model "confirmed"
+although the labels have none. Of the 13 suppressions, user1's breakfast accounts for 6. It is 3-4
+labelled minutes right before leaving the house, so the 5-minute rule and the hallway exit nearly
+always hold it back.
 
 **Data alerts.** These are no data from the home, ambient sensors silent, a stale sensor, and a resident
 not detected for longer than their longest training sleep. Each resolves when its gap ends. A stale
