@@ -253,6 +253,7 @@ function loadDaily() {
   fetch("/api/metrics").then((r) => r.json()).then((b) => {
     daily.days = b.days; daily.live = b.live; renderDaily();
     if (typeof renderTrends === "function") renderTrends(daily.days);
+    if (typeof loadValidation === "function") loadValidation(daily.days);
   }).catch(() => {});
 }
 

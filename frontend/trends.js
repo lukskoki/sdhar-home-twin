@@ -141,6 +141,52 @@ function summary(title, users, points, fmt) {
   }).join("; ") + ". The table below lists every day.";
 }
 
+// A line per resident over dates, the panel's way: fixed colours, filled/hollow points, dashed into a
+// hollow one, gaps for null, end labels, a hairline hover listing both residents. points[user] =
+// [{y, hollow, ...}]; opts: zero (y from 0), tick (y tick text), tip (point -> hover text), min, max.
+function lineChart(canvas, labels, users, points, opts) {
+  const c = CHROME[mode()], col = SERIES[mode()];
+  const datasets = users.map((u) => {
+    const color = col[u] || c.ink2, pts = points[u];
+    return {
+      label: u, data: pts.map((p) => p.y), points: pts,
+      borderColor: color, borderWidth: 2, tension: 0,
+      pointRadius: 4, pointHoverRadius: 6, pointHitRadius: 12, pointBorderWidth: 2,
+      pointBorderColor: color,
+      pointBackgroundColor: pts.map((p) => (p.hollow ? c.surface : color)),
+      segment: { borderDash: (ctx) => (pts[ctx.p0DataIndex].hollow || pts[ctx.p1DataIndex].hollow ? [4, 4] : undefined) },
+      spanGaps: false,
+    };
+  });
+  return new Chart(canvas, {
+    type: "line",
+    data: { labels, datasets },
+    plugins: [endLabels, crosshair],
+    options: {
+      animation: false, responsive: true, maintainAspectRatio: false,
+      layout: { padding: { right: 44, top: 6 } },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },          // one legend for the whole panel, plus direct labels
+        tooltip: {
+          backgroundColor: c.surface, titleColor: c.ink, bodyColor: c.ink, borderColor: c.axis, borderWidth: 1,
+          padding: 8, boxPadding: 4, usePointStyle: true,
+          callbacks: {
+            label: (item) => `${item.dataset.label}: ${opts.tip(item.dataset.points[item.dataIndex])}`,
+            labelPointStyle: () => ({ pointStyle: "circle", rotation: 0 }),
+          },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: c.axis },
+             ticks: { color: c.ink2, maxRotation: 0, autoSkip: true, autoSkipPadding: 12, font: { size: 11 } } },
+        y: { beginAtZero: !!opts.zero, min: opts.min, max: opts.max, grid: { color: c.grid }, border: { display: false },
+             ticks: { color: c.ink2, font: { size: 11 }, maxTicksLimit: 5, callback: opts.tick } },
+      },
+    },
+  });
+}
+
 function renderTrends(days) {
   if (typeof Chart === "undefined") return;
   const box = $("trends");
@@ -158,7 +204,6 @@ function renderTrends(days) {
     return;
   }
   const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.key));
-  const c = CHROME[mode()], col = SERIES[mode()];
   box.innerHTML = TREND_METRICS.map(([key, title, unit]) => `<figure class="trend">
       <figcaption><span class="t">${esc(title)}</span><span class="u">${esc(unit)}</span></figcaption>
       <div class="canvas-wrap"><canvas id="trend-${key}" role="img"></canvas></div>
@@ -170,50 +215,15 @@ function renderTrends(days) {
     $(`trend-table-${key}`).innerHTML = trendTable(dates, users, points, fmt);
     const canvas = $(`trend-${key}`);
     canvas.setAttribute("aria-label", summary(title, users, points, fmt));
-    const datasets = users.map((u) => {
-      const color = col[u] || c.ink2, pts = points[u];
-      return {
-        label: u, data: pts.map((p) => p.y), points: pts,
-        borderColor: color, borderWidth: 2, tension: 0,
-        pointRadius: 4, pointHoverRadius: 6, pointHitRadius: 12, pointBorderWidth: 2,
-        pointBorderColor: color,
-        pointBackgroundColor: pts.map((p) => (p.hollow ? c.surface : color)),
-        segment: { borderDash: (ctx) => (pts[ctx.p0DataIndex].hollow || pts[ctx.p1DataIndex].hollow ? [4, 4] : undefined) },
-        spanGaps: false,
-      };
-    });
-    const chart = new Chart(canvas, {
-      type: "line",
-      data: { labels, datasets },
-      plugins: [endLabels, crosshair],
-      options: {
-        animation: false, responsive: true, maintainAspectRatio: false,
-        layout: { padding: { right: 44, top: 6 } },
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { display: false },          // one legend for the whole panel, plus direct labels
-          tooltip: {
-            backgroundColor: c.surface, titleColor: c.ink, bodyColor: c.ink, borderColor: c.axis, borderWidth: 1,
-            padding: 8, boxPadding: 4, usePointStyle: true,
-            callbacks: {
-              label: (item) => `${item.dataset.label}: ${tooltipLine(item.dataset.points[item.dataIndex], fmt)}`,
-              labelPointStyle: () => ({ pointStyle: "circle", rotation: 0 }),
-            },
-          },
-        },
-        scales: {
-          x: { grid: { display: false }, border: { color: c.axis },
-               ticks: { color: c.ink2, maxRotation: 0, autoSkip: true, autoSkipPadding: 12, font: { size: 11 } } },
-          y: { beginAtZero: zero, grid: { color: c.grid }, border: { display: false },
-               ticks: { color: c.ink2, font: { size: 11 }, maxTicksLimit: 5,
-                        callback: (v) => (unit === "hours" ? `${v} h` : Number(v).toLocaleString("en-GB")) } },
-        },
-      },
-    });
+    const tick = (v) => (unit === "hours" ? `${v} h` : Number(v).toLocaleString("en-GB"));
+    const chart = lineChart(canvas, labels, users, points, { zero, tick, tip: (p) => tooltipLine(p, fmt) });
     trends.charts.push(chart);
   }
 }
 
 if (darkQuery && darkQuery.addEventListener) {
-  darkQuery.addEventListener("change", () => { trends.signature = ""; renderTrends(trends.days); });
+  darkQuery.addEventListener("change", () => {
+    trends.signature = ""; renderTrends(trends.days);
+    if (typeof renderValidation === "function") renderValidation(true);
+  });
 }

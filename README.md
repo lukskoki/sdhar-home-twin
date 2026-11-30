@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | in progress (slice 4 of 5) |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | done (5 slices) |
 
 ## Quick start
 
@@ -42,6 +42,7 @@ seconds.
 | jump to day 53 | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"seek","day":53}'` |
 | play faster | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"speed","value":600}'` |
 | check that the replay and the model work | `docker compose run --rm smoke` (about 30 s, ends with `2880 of 2880`) |
+| check the whole stack through the twin | `docker compose run --rm e2e` (about 1 min, ends with `7 of 7 checks passed`) |
 | stop | `docker compose down` (the data stays in the volume) |
 
 ## Replay
@@ -112,7 +113,7 @@ ml/                    the activity model: training pipeline, model service, Doc
   tests/               unit tests and the replay -> model chain
   README.md            the ML pipeline: data, features, experiments, training
 backend/               the twin: state and rules (twin/), store, service, API, Dockerfile, tests/
-frontend/              the dashboard the backend serves (static HTML/JS, no build step)
+frontend/              the dashboard the backend serves (static HTML/JS, Chart.js vendored, no build step)
 common/                shared by replay and ml: dataset preparation (data.py), sensors.yaml,
                        paths and names (schema.py), MQTT topics and messages (bus.py)
 ```

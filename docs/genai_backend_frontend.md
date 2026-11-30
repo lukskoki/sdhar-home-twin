@@ -366,3 +366,61 @@ debounce; source and provenance shown everywhere).
 | The three fixes in Chrome (headless, light and dark, after a prefill on the fixed backend), on 11 June (`#day=2022-06-11`) | Claude | user1 medication "no dose seen · not monitored (irregular routine) · part of the day was unobserved"; every "not evaluable" chip says "out of home"; no run number on the cards (in the tooltip of "whole day recorded"). user2's medication rows now show their window outcome on every day but 23 June (that window would end after the replay's last minute) |
 | `python -m pytest backend/tests` | Claude | 145 passed, 1 skipped (plus the tail and no-cache tests: 147). New: no dose without a monitored routine (and never "at least 0" for any count), too short / no routine learned, a monitored routine adds no note, "at least 1 dose", the shipped routines (user1 medication: irregular routine; user2: monitored), "not evaluable" with its reason for each kind and with none recorded, every alert kind has words. Three older tests that expected "at least" on a zero were changed |
 
+
+## Session 1, continued: 30 Nov 2026, slice S5 (validation panel, end-to-end check)
+
+### What Alex decided (earlier, applied here)
+- B10/F4 from the plan: accuracy per day (UNKNOWN as wrong, and on the sure minutes), the confusion
+  matrix as an HTML heatmap, care metrics from labels vs from the model with the same metrics.py; the
+  panel marked "Evaluation only — uses dataset labels a real home would not have".
+- The e2e check: `docker compose run --rm e2e` (profile `check`), day 49 at 3600x, the API, MQTT, and
+  the accuracy against the ML smoke check's 92.4 % (± 3 points), then the replay put back.
+
+### What Claude did
+- `backend/validation.py`, the only reader of the `truth` table (a test fails if another module
+  reads it): a minute's label is the newest change at or before it (as in the smoke check); accuracy
+  as shown, when sure, the best guess (the smoke check's number) and the UNKNOWN share; the metrics
+  run twice on the same ledger, once with the labels in place of the estimates; the confusion
+  matrix per resident. Cached per stored version of a day. `GET /api/validation`, and
+  `GET /api/validation/span` for any UTC span of one run (the e2e check uses it).
+- `frontend/validation.js`: a dashed, separately marked section with the banner; a summary; three
+  accuracy charts (the trends' `lineChart`, pulled out of trends.js for reuse); the metrics table
+  (days that agree, mean and typical difference, every day in a table); the confusion matrix with a
+  sequential blue ramp (light to dark in light mode, the reverse in dark mode, so near-zero recedes
+  into the surface), vertical column headers, the diagonal outlined, a resident picker.
+- `backend/e2e.py` and the compose service `e2e`: 7 checks, including that a *new* subscriber gets
+  the residents' state retained.
+
+### Choices Claude made in S5 (for Alex to review)
+1. **Validation per stored day** (the run the daily table keeps), over the Madrid day, so it lines up
+   with Daily care and the trends.
+2. **Only activity-based metrics are compared** (sleep, night bathroom visits, meals, doses, OUT HOME
+   minutes): BLE and wristband metrics are identical by construction. "The same" is exact for counts
+   and within 15 min for the two durations (sleep, OUT HOME); a display convention like the 50 %.
+3. **The 24 June stub (8 % recorded) is a gap in the accuracy charts too**, with the trends' 50 %
+   convention; it still counts in the summary, weighted by its minutes.
+4. **The e2e check compares the best guess with the smoke check's 92.4 %**, because that is the number
+   the smoke check reports; the panel also shows the stricter "shown right" (UNKNOWN counts as wrong).
+
+### What the validation shows (days 48-62, the stored days)
+- 41,093 labelled minutes with an estimate: shown right 84.9 %, right when the model was sure 89.7 %,
+  best guess right 86.9 % (docs/mqtt.md says 87 % for the replay days), UNKNOWN 5.3 %. user1 88.3 % /
+  user2 81.5 % shown right.
+- Care metrics from labels vs model: sleep agrees within 15 min on 10 of 12 (user1) and 8 of 11
+  (user2) nights, mean size of the difference 9-10 min; medication on 15 and 12 of 16 days; meals on 12 and 10
+  of 16. Two weak spots worth a line in the report: **OUT HOME minutes** (the model's, a cross-check
+  only) agree within 15 min on 13 of 16 days for user1 but only 8 of 16 for user2, and a few days are
+  far off (about 100 min a day on average); and **user2's night bathroom visits** agree on only 3 of
+  11 nights (the model's sleep span differs, so the visits counted inside it differ; +0.9 visits a
+  night).
+- The confusion matrix: OUT HOME 94 %, SLEEP 93 %, WORK 96 %, WATCH TV 89 %, BATHROOM 79 % of their
+  minutes right; rare activities (MEDITATE 4 min, LAUNDRY 42, DRESS 67) mostly UNKNOWN or OTHER.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests replay/tests ml/tests` | Claude | 172 passed, 15 skipped (the skipped ones need the dataset or the model's libraries); 9 new validation tests |
+| `docker compose run --rm e2e` | Claude | 7 of 7 checks passed in about 40 s: run, both residents, 10 June 92 % recorded for both, alerts, the retained MQTT state of the run, **best guess 92.4 % of 2880 labelled minutes: exactly the smoke check's number**, /api/validation; the replay back at day 56, 60x |
+| The panel in Chrome (headless, light and dark, fresh profile) | Claude | banner, summary, three charts, the metrics table and the confusion matrix render; found and fixed: the 24 June stub drawn as a drop to 0 %, column headers broken mid-word, differences in hours with two decimals |
+| /api/validation's speed | Claude | 0.9 s for 32 stored days the first time, then cached |
+| The panel by eye, hover, and choices 1-4 | Alex | to do |

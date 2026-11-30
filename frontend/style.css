@@ -167,3 +167,35 @@ table.trend-table .sub { color: var(--text-secondary); }
 .legend .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); border: 2px solid var(--text-secondary); }
 .legend .pt.hollow { background: var(--surface-1); }
 .legend .gapline { width: 22px; height: 2px; background: linear-gradient(90deg, var(--text-secondary) 0 7px, transparent 7px 15px, var(--text-secondary) 15px); }
+
+/* Validation (validation.js): evaluation only, set apart from the care panels */
+section.evaluation { border-style: dashed; border-color: var(--text-secondary); }
+.eval-banner { margin: 0 0 14px; padding: 8px 12px; border-left: 4px solid var(--warning); background: var(--surface-0);
+  font-size: 14px; max-width: 90ch; }
+.val-summary { margin: 0 0 4px; font-size: 14px; }
+.val-per-user { margin: 0 0 8px; padding-left: 20px; font-size: 13px; color: var(--text-secondary); }
+.val-h { font-size: 14px; margin: 18px 0 8px; }
+.trend .what { margin: 0 0 4px; font-size: 12px; color: var(--text-secondary); }
+.scroll { overflow-x: auto; }
+table.val-metrics { max-width: 900px; }
+table.val-metrics td { font-weight: 600; }
+table.trend-table td.differ { font-weight: 600; }
+.val-details { margin-top: 6px; font-size: 13px; }
+.val-details summary { cursor: pointer; color: var(--text-secondary); }
+.who { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+.who select { font: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-primary); }
+table.confusion { border-collapse: separate; border-spacing: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
+table.confusion th { font-weight: 600; color: var(--text-secondary); text-align: left; padding: 2px 4px; }
+table.confusion thead th { vertical-align: bottom; }
+table.confusion thead th.v { height: 112px; padding: 2px 0 4px; }
+table.confusion thead th.v span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+table.confusion thead th.corner { max-width: none; white-space: nowrap; }
+table.confusion tbody th { white-space: nowrap; }
+table.confusion td { width: 40px; min-width: 40px; height: 24px; text-align: center; border-radius: 3px; background: var(--surface-0); }
+table.confusion td.diag { outline: 2px solid var(--text-primary); outline-offset: -2px; }
+table.confusion td.n { background: none; color: var(--text-secondary); text-align: right; width: auto; }
+.heat-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 11px; color: var(--text-secondary); margin: 0 0 6px; }
+.heat-legend > span:first-child { margin-right: 6px; }
+.heat-legend .step { display: inline-block; min-width: 30px; padding: 1px 4px; text-align: center; border-radius: 3px; }
+

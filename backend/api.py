@@ -6,6 +6,10 @@
   GET  /api/alerts    the active alerts, or the history (?status=resolved|closed|active, ?limit=)
   GET  /api/metrics   the stored daily care metrics (?user=, ?start=, ?end= as YYYY-MM-DD), and this
                       run's days so far (`live`, which the coverage guard may not have stored)
+  GET  /api/validation        EVALUATION ONLY (uses the dataset's labels): per stored day the accuracy of
+                              the estimates and the care metrics from labels vs from the model, and the
+                              confusion matrix (backend/validation.py)
+  GET  /api/validation/span   the accuracy over any UTC span of one run (?run_id=&user=&start=&end=)
   WS   /ws            pushes the state whenever it changes (at most service.ws_pushes_per_s a second)
   GET  /              the dashboard (frontend/), times shown in Europe/Madrid
 """
@@ -15,11 +19,12 @@ import asyncio
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
+from backend import validation
 from backend.service import TwinService
-from backend.store import daily_rows, recent_alerts
+from backend.store import daily_rows, parse_ts, recent_alerts
 from backend.twin import views
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -52,6 +57,18 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
                 if (user is None or u == user) and (start is None or d >= start) and (end is None or d <= end)]
         return {"tz": "Europe/Madrid", "run_id": service.state.run_id, "version": service.metrics_version,
                 "days": daily_rows(service.store.path, user, start, end), "live": live}
+
+    @app.get("/api/validation", summary="EVALUATION ONLY: the twin against the dataset's labels, per stored day")
+    def validation_report(user: str | None = None) -> dict:
+        return validation.report(service.store.path, service.rules, service.limits.routines, user)
+
+    @app.get("/api/validation/span", summary="EVALUATION ONLY: accuracy over a UTC span of one run")
+    def validation_span(run_id: int, user: str, start: str, end: str) -> dict:
+        try:
+            t0, t1 = (parse_ts(validation.normal_ts(s)) for s in (start, end))
+        except ValueError as exc:
+            raise HTTPException(400, f"start and end must be UTC times like 2022-06-10T00:00:00Z ({exc})")
+        return validation.span(service.store.path, run_id, user, t0, t1)
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket) -> None:

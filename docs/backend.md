@@ -6,9 +6,10 @@ dashboard and a REST/WebSocket API on port 8020. It is the `backend` service of
 [docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the dashboard
 in [frontend/](../frontend).
 
-Status: slices S1-S4 of 5 are done: the state, data quality, the "now" tiles, alerts, the
-`home/twin/...` MQTT contract, the daily care metrics with their prefill, and the trends. Coming
-next: S5 validation.
+Status: all five slices are done: the state, data quality, the "now" tiles, alerts, the
+`home/twin/...` MQTT contract, the daily care metrics with their prefill, the trends, and the
+validation panel with the end-to-end check. Extras not built: the intervention marker (B12/F5) and
+the routine estimate during house gaps (B13).
 
 ## Start and look
 
@@ -17,6 +18,7 @@ docker compose up -d --build
 open http://localhost:8020          # the dashboard (times in Europe/Madrid)
 curl localhost:8020/api/state       # the same state as JSON; API docs at http://localhost:8020/docs
 docker compose run --rm prefill     # before a demo: play days 48-62 once at 3600x (~6 min) to fill the history
+docker compose run --rm e2e         # check the whole stack through the backend (~1 min)
 ```
 
 The prefill asks the replay to play all its days once, fast, then puts the replay back to the day,
@@ -31,6 +33,8 @@ coverage guard below).
 | `GET /api/limits` | every limit the rules use, and where it comes from |
 | `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
 | `GET /api/metrics` | the stored daily care metrics (`?user=`, `?start=`, `?end=` as `YYYY-MM-DD`), and `live`: this run's days so far |
+| `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
+| `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_version` so the page refetches the days when one changes |
 
 ## What the twin knows
@@ -296,6 +300,34 @@ and checksum (D4); there is still no build step. The two series colours are the 
 palette's slots 1 and 2, checked with its validator in light and dark mode: both pass; orange on
 white is below 3:1 contrast, which the direct labels and the tables make up for.
 
+## Validation (evaluation only)
+
+The last panel compares the twin with the dataset's labels (`true_activity` on the bus), which a
+real home would not have. It is marked as such on the page and in every API answer. The labels go
+to the store's `truth` table; `backend/validation.py` is the only code that reads it (a test checks
+this), and nothing it computes reaches the state, the alerts or the stored metrics.
+
+| Part | What it shows |
+|---|---|
+| summary | over all stored days and per resident: shown activity right (UNKNOWN counts as wrong), right when the model was sure, the model's best guess right (also under UNKNOWN: the ML smoke check's number), the share shown as UNKNOWN |
+| accuracy per day | the first three as charts, one line per resident; a hollow point is a day the run recorded less than 90 % of |
+| care metrics, labels vs model | the same `metrics.py` run twice on the same recording, once with the labels in place of the estimates: sleep, night bathroom visits, meals, doses, OUT HOME minutes. Per resident: on how many days the two agree (sleep and OUT HOME within 15 min, counts exactly: a display convention) and the mean difference; every day in a table |
+| confusion | labelled activity (rows) by shown activity (columns, UNKNOWN last), as a share of the label's minutes; both residents or one |
+
+A minute's label is the newest label change at or before the minute, as in the ML smoke check, so
+the numbers are comparable. BLE and wristband metrics (time out of home, steps, heart rate) are the
+same by construction and not compared.
+
+## End-to-end check
+
+`docker compose run --rm e2e` (`backend/e2e.py`, profile `check`) plays day 49 at 3600x from its
+start, as the ML smoke check does, then checks the whole chain through the backend: a new run and
+both residents in `/api/state`; this run's Madrid day 10 June at >= 90 % with every metric in
+`/api/metrics`; `/api/alerts`; the retained `home/twin/residents/{user}/state` of this run on MQTT;
+the model's best guess against the labels over the UTC day from the backend's ledger, which must
+equal the smoke check's 92.4 % within 3 points; and `/api/validation`. Afterwards the replay goes back
+to the day, speed and pause it had. It takes about a minute; exit code 0 when all 7 checks pass.
+
 ## History (SQLite, volume `twin-data`)
 
 | Table | Rows |
@@ -336,5 +368,6 @@ What changed because the contract changed:
 ## Tests
 
 ```bash
-python -m pytest backend/tests        # transition, limits, messages, alerts, metrics, service/API; one recorded day if the dataset is there (DTE_DATA_DIR)
+python -m pytest backend/tests        # transition, limits, messages, alerts, metrics, validation, service/API; one recorded day if the dataset is there (DTE_DATA_DIR)
+docker compose run --rm e2e           # the running stack, end to end (above)
 ```
