@@ -171,6 +171,32 @@ more windows, 6 of them suppressed as likely out and 1 confirmed. That routine i
 right before leaving the house, which led to the monitorability rule above. The other routines'
 results are identical in both versions.
 
+**Days 48-62, the test days, rules `afde6e4ed388`, scored once**
+([report](../backend/reports/alerts_test_afde6e4ed388.md), 30 Nov 2026). Days 48-52 had been looked at
+during S2, before alert-rule decisions were restricted to days 41-47; the report says so and gives
+days 53-62 separately.
+
+| | windows | confirmed (not in the labels) | suppressed (likely out) | raised low | false alerts | correct alerts | misses at home |
+|---|---|---|---|---|---|---|---|
+| days 48-62 | 74 | 44 (3) | 21 | 9 | 2 | 7 | 1 |
+| days 53-62 only (untouched) | 49 | 33 (2) | 8 | 8 | 1 | 7 | 0 |
+| days 41-47, for comparison | 34 | 25 (4) | 7 | 2 | 0 | 2 | 1 |
+
+- **9 alerts raised, all with low confidence, 7 right.** Correct: user2 skipped breakfast on 14, 15
+  and 17 June and the evening dose on 14, 15, 19 and 20 June (on 19 June the labels have them out for
+  231 of the window's minutes, which the twin did not see as out).
+- **2 false alerts, both user2's evening medication** (13 and 22 June): the labels show a 1-minute dose
+  the model did not show with confidence (unsure for 9 and 18 minutes). 13 June is the false alert
+  already seen in S2; 22 June is in the untouched days. With a 1-minute seen rule, a dose the model is
+  unsure about can only be caught as "low confidence", which is how both were raised.
+- **1 miss at home:** user2's breakfast on 9 June was "confirmed" although the labels have no EAT in
+  the window. Two more confirmations have no labelled meal while the labels have user2 out (19 and
+  23 June, dinner).
+- **No alert was raised with normal confidence**; 21 windows were suppressed because the twin judged
+  the resident likely out, all of them from the hall rule.
+- The location section of the report (BLE against the labels, offline) matches the live validation
+  panel: the twin's time out 92.3 % precise, 92.7 % recall; BLE "away" alone 4.2 % recall.
+
 **Data alerts.** These are no data from the home, ambient sensors silent, a stale sensor, and a resident
 not detected for longer than their longest training sleep. Each resolves when its gap ends. A stale
 sensor's alert is "explained by" a house gap or ambient outage that starts later.
