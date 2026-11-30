@@ -25,6 +25,8 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import datetime
 
+from backend.twin import alerts
+
 from backend.twin.state import (AMBIENT_OUTAGE, AWAY, BLE_LOST, ESTIMATED, HOUSE_GAP, LAST_SEEN_INSIDE,
                                  LIKELY_OUT, NOT_DETECTED_GAP, SENSOR_STALE, UNKNOWN, Estimate, Gap, Value)
 
@@ -42,10 +44,11 @@ def forget(tx, sensor_id: str) -> None:
         s.values = {t: Value() for t in s.values}
 
 
-def end_stale(tx, sensor_id: str, at: datetime) -> None:
+def end_stale(tx, sensor_id: str, at: datetime, why: str | None = None) -> None:
+    """why: "superseded by house_gap" when an outage takes over as the cause (for the alert's resolution)."""
     s = tx.sensor(sensor_id)
     if s.stale is not None:
-        tx.ended.append(replace(s.stale, end=at))
+        tx.ended.append(replace(s.stale, end=at, reading=why))
         s.stale = None
 
 
@@ -71,7 +74,7 @@ def check_house_gap(tx) -> None:
         tx.ended.append(replace(h.ambient_outage, end=max(ref, h.ambient_outage.start)))
         h.ambient_outage = None
     for sid in list(h.sensors):
-        end_stale(tx, sid, h.now)
+        end_stale(tx, sid, h.now, f"superseded by {HOUSE_GAP}")
         forget(tx, sid)
     for user in list(h.residents):
         estimate_unknown(tx, user, h.now, "house gap")
@@ -89,7 +92,7 @@ def check_ambient_outage(tx) -> None:
     h.ambient_outage = Gap(AMBIENT_OUTAGE, start=start, detected_at=h.now)
     tx.opened.append(h.ambient_outage)
     for sid in list(h.sensors):
-        end_stale(tx, sid, h.now)
+        end_stale(tx, sid, h.now, f"superseded by {AMBIENT_OUTAGE}")
         forget(tx, sid)
 
 
@@ -149,3 +152,4 @@ def advance_time(tx, now: datetime) -> None:
     check_ambient_outage(tx)
     check_not_detected(tx)
     check_stale(tx)
+    alerts.update(tx)

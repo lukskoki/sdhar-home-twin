@@ -10,7 +10,10 @@ from datetime import datetime
 
 from common.schema import TIMEZONE
 from backend.twin.state import (AMBIENT_OUTAGE, BLE_LOST, DETECTED, ESTIMATED, HOUSE_GAP, LAST_SEEN_INSIDE,
-                                LIKELY_OUT, NEVER_SEEN, OBSERVED, UNKNOWN, Estimate, Gap, Home, Resident, Value)
+                                LIKELY_OUT, NEVER_SEEN, OBSERVED, UNKNOWN, Alert, Estimate, Gap, Home, Occurrence,
+                                Resident, Value)
+
+SEVERITY_ORDER = {"critical": 0, "serious": 1, "warning": 2}
 
 
 def iso(t: datetime | None) -> str | None:
@@ -125,10 +128,31 @@ def health(h: Home) -> dict:
             if causes else None}
 
 
+def alert(a: Alert) -> dict:
+    return {"id": a.id, "kind": a.kind, "level": a.level, "severity": a.severity, "title": a.title, "text": a.text,
+            "confidence": a.confidence, "reasons": list(a.reasons), "user": a.user, "sensor": a.sensor,
+            "activity": a.activity, "since": iso(a.since), "deadline": iso(a.deadline), "raised_at": iso(a.raised_at),
+            "status": a.status, "resolved_at": iso(a.resolved_at), "resolution": a.resolution, "run_id": a.run_id}
+
+
+def active_alerts(h: Home) -> list[dict]:
+    return [alert(a) for a in sorted(h.alerts.values(),
+                                     key=lambda a: (SEVERITY_ORDER.get(a.severity, 9), -a.raised_at.timestamp()))]
+
+
+def occurrence(o: Occurrence) -> dict:
+    return {"routine_id": o.routine_id, "user": o.user, "activity": o.activity, "level": o.level,
+            "start": iso(o.start), "end": iso(o.end), "deadline": iso(o.deadline), "status": o.status,
+            "seen": o.seen, "seen_min": o.seen_min, "confidence": o.confidence, "reasons": list(o.reasons),
+            "evaluated_at": iso(o.evaluated_at), "seen_later_at": iso(o.seen_later_at)}
+
+
 def state(h: Home) -> dict:
     return {
         "run_id": h.run_id, "run_start": iso(h.run_start), "now": iso(h.now), "clock": h.clock,
         "tz": TIMEZONE, "model_version": h.limits.model_version,
         "residents": [resident(h, r) for r in h.residents.values()],
         "health": health(h),
+        "alerts": active_alerts(h),
+        "watching": [occurrence(o) for o in h.occurrences],
     }

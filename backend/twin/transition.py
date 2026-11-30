@@ -29,7 +29,7 @@ import copy
 from dataclasses import replace
 from datetime import datetime
 
-from backend.twin import fidelity
+from backend.twin import alerts, fidelity
 from backend.twin.messages import ACTIVITY, BPM, CLOCK, LOCATION, SENSOR, STEPS, TRUE_ACTIVITY, Msg
 from backend.twin.state import (AWAY, ESTIMATED, INDOOR_ROOMS, OBSERVED, ONE_MIN, UNKNOWN, Band, Estimate,
                                 Home, LedgerRow, Outputs, Value, floor_minute, initial_state)
@@ -52,6 +52,8 @@ class Tx:
         self.opened: list = []
         self.ended: list = []
         self.estimates: list = []
+        self.alerts: list = []
+        self.occurrences: list = []
 
     def sensor(self, sensor_id: str):
         key = ("s", sensor_id)
@@ -68,8 +70,10 @@ class Tx:
         return self.h.residents[user]
 
     def done(self) -> Home:
+        if self.h.now is not None:
+            alerts.finish(self)
         self.h.outputs = Outputs(self.new_run, tuple(self.closed), tuple(self.opened), tuple(self.ended),
-                                 tuple(self.estimates))
+                                 tuple(self.estimates), tuple(self.alerts), tuple(self.occurrences))
         return self.h
 
 
@@ -79,6 +83,7 @@ def transition(state: Home, msg: Msg) -> Home:
         raise ValueError("the twin never takes the true activity: it goes to the validation store only")
     if msg.kind == CLOCK and is_new_run(state, msg.ts):
         tx = Tx(initial_state(state.limits, run_id=state.run_id + 1, run_start=msg.ts), new_run=True)
+        alerts.close_all(tx, state.alerts, msg.ts)
     elif state.now is None:
         return Tx(state).done()          # nothing before the first clock message: no run yet
     else:
@@ -232,6 +237,9 @@ def apply_activity(tx: Tx, msg: Msg) -> None:
                    warnings=tuple(str(w) for w in p.get("warnings") or ()), model_version=p.get("model_version"),
                    provenance=ESTIMATED if ok else UNKNOWN, reason=None if ok else p.get("status"))
     tx.estimates.append((user, est))
+    h.horizon = {**h.horizon, user: max(minute, h.horizon.get(user, minute))}
+    alerts.count_estimate(tx, user, est)          # also a late one: it is about a minute of some span
+    alerts.judge_due(tx)                          # the estimates may have caught up with a deadline
     r = h.residents[user]
     if r.estimate.minute is not None and minute < r.estimate.minute:
         return                              # late: kept in the ledger, not as the current estimate

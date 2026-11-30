@@ -119,6 +119,57 @@ class LedgerRow:
 
 
 @dataclass(frozen=True)
+class Occurrence:
+    """One day's window of a monitored routine (alerts.py). span = start -> deadline (window end +
+    grace). status: open -> seen | suppressed | raised; a raised one stays watched until watch_until
+    for "seen later"."""
+    routine_id: str
+    user: str
+    activity: str
+    level: str                      # alert (EAT) | notice (TAKE MEDS: "dose not confirmed", never "missed dose")
+    seen_min: int
+    start: datetime
+    end: datetime
+    deadline: datetime
+    watch_until: datetime
+    seen: int = 0                   # minutes the model showed the activity (status ok) in the span
+    later: int = 0                  # ... after the deadline (raised ones only)
+    ok_minutes: frozenset = frozenset()   # minutes of the span with an estimate of status ok
+    est_minutes: frozenset = frozenset()  # minutes of the span with any estimate (ok or not)
+    stale_sensors: tuple = ()       # relevant sensors stale at some moment of the span
+    visited_rooms: tuple = ()       # rooms the resident was observed in (BLE) during the span
+    status: str = "open"
+    confidence: str | None = None   # normal | low
+    reasons: tuple = ()
+    evaluated_at: datetime | None = None
+    seen_later_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Alert:
+    """Something for a person to look at. No actuation: the twin only tells."""
+    id: str
+    kind: str                       # meal_not_confirmed | medication_not_confirmed | not_detected_long |
+                                    # sensor_stale | house_gap | ambient_outage
+    level: str                      # alert | notice
+    severity: str                   # critical | serious | warning (the dashboard's status colour)
+    title: str
+    text: str
+    raised_at: datetime
+    run_id: int
+    confidence: str = "normal"      # normal | low
+    reasons: tuple = ()
+    user: str | None = None
+    sensor: str | None = None
+    activity: str | None = None
+    since: datetime | None = None   # the gap's start, or the routine window's start
+    deadline: datetime | None = None
+    status: str = "active"          # active | resolved | expired (not seen later) | closed (seek or loop)
+    resolved_at: datetime | None = None
+    resolution: str | None = None
+
+
+@dataclass(frozen=True)
 class Outputs:
     """What the last message changed, for the store, the MQTT side and the dashboard."""
     new_run: bool = False
@@ -126,6 +177,8 @@ class Outputs:
     opened: tuple = ()              # Gap
     ended: tuple = ()               # Gap (with end)
     estimates: tuple = ()           # (user, Estimate) for every estimate of this run, also late ones
+    alerts: tuple = ()              # Alert raised, resolved or closed now
+    occurrences: tuple = ()         # Occurrence judged now, or seen later
 
 
 @dataclass
@@ -180,6 +233,11 @@ class Home:
     house_gap: Gap | None = None
     ambient_outage: Gap | None = None
     last_outage_end: datetime | None = None           # end of the latest house gap or ambient outage
+    occurrences: tuple = ()                           # open ones, and raised ones still watched
+    last_opened: dict = field(default_factory=dict)   # routine id -> start of the last occurrence opened
+    alerts: dict = field(default_factory=dict)        # id -> active Alert
+    recent_gaps: tuple = ()                           # gaps ended in the last 2 days (unobserved stretches)
+    horizon: dict = field(default_factory=dict)       # user -> newest minute with a model estimate
     outputs: Outputs = Outputs()
 
     def stale_sensors(self) -> list[Sensor]:

@@ -7,6 +7,26 @@ hall_rule:
   # hallway (common/sensors.yaml). Ported from the old shadow's hall rule (there: pasillo).
   exit_room: hallway
 
+# The usual windows of meals and medication (python -m backend.baselines learns them from days 1-40).
+# The rules of the old shadow, decided at its M6 planning and confirmed for this twin (D1).
+routines:
+  activities: ["EAT", "TAKE MEDS"]
+  bin_min: 60                 # circular histogram of local start times; clusters split at empty bins
+  min_support: 0.5            # monitored only if it occurs on >= 50 % of the evaluable training days
+  percentiles: [10, 90]       # the window = P10-P90 of the first start per day
+  relevant_room_coverage: 0.9 # relevant rooms cover >= 90 % of the activity's labelled minutes
+  # Seen rule: minutes the model shows the activity (status ok) between window start and deadline.
+  # EAT 5 (a labelled meal lasts 30 min in the median; filters single stray minutes), TAKE MEDS 1 (a
+  # labelled dose lasts 0.9 min in the median). The same number of minutes of unobserved time suppresses.
+  seen_min_minutes: {"EAT": 5, "TAKE MEDS": 1}
+
+alerts:
+  grace_s: 3600               # deadline = window end + 60 min (old shadow)
+  # An occurrence is judged once the model's estimates have reached its deadline. Without estimates
+  # for this long after the deadline (the model is down), it is judged on what arrived, and the
+  # missing minutes count as unobserved.
+  estimate_wait_s: 7200
+
 service:
   # The dashboard gets at most this many state pushes per real second over the WebSocket.
   ws_pushes_per_s: 2

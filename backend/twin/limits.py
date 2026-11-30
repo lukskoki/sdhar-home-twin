@@ -56,6 +56,9 @@ class Limits:
     sleep_cap_s: dict[str, float]                # per resident: BLE lost after this
     exit_room: str = "hallway"
     seek_jump_s: float = SEEK_JUMP_S
+    routines: tuple = ()                         # backend.twin.routines.Routine, learned on days 1-40
+    grace_s: float = 3600.0                      # an occurrence's deadline = window end + grace
+    estimate_wait_s: float = 7200.0              # judge an occurrence without estimates after this
     model_version: str | None = None
     sources: dict[str, str] = field(default_factory=dict)   # limit -> where it comes from (API, docs)
 
@@ -84,6 +87,8 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
     _need(baselines, ["learned_on_days", "not_detected_s", "sleep_cap_s"], "backend/config/baselines.json")
     settings = settings or {}
     stale = meta["stale"]
+    from backend.twin.routines import from_dicts as routines_from_dicts
+    alerts = settings.get("alerts", {})
     return Limits(
         house_gap_s=60.0 * float(stale["all_min"]),
         ambient_outage_s=60.0 * float(stale["ambient_min"]),
@@ -92,6 +97,9 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
         stale_s=stale_limits_s(meta["silence"]),
         sleep_cap_s={u: float(v) for u, v in baselines["sleep_cap_s"].items()},
         exit_room=settings.get("hall_rule", {}).get("exit_room", "hallway"),
+        routines=routines_from_dicts(baselines.get("routines", [])),
+        grace_s=float(alerts.get("grace_s", 3600)),
+        estimate_wait_s=float(alerts.get("estimate_wait_s", 7200)),
         model_version=meta.get("version"),
         sources={
             "house_gap_s": "ml/model/meta.json stale.all_min (the model's 'no data')",
@@ -101,6 +109,8 @@ def from_dicts(meta: dict, baselines: dict, settings: dict | None = None) -> Lim
             "not_detected_s": f"backend/config/baselines.json, learned on days {baselines['learned_on_days']}",
             "sleep_cap_s": f"backend/config/baselines.json, learned on days {baselines['learned_on_days']}",
             "exit_room": "backend/config/settings.yaml",
+            "routines": f"backend/config/baselines.json, learned on days {baselines['learned_on_days']}",
+            "grace_s": "backend/config/settings.yaml", "estimate_wait_s": "backend/config/settings.yaml",
         })
 
 
