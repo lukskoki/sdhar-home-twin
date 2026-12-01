@@ -30,6 +30,14 @@
         <summary id="recent-summary">Recently resolved</summary>
         <ul id="recent" class="recent"></ul>
       </details>
+      <details id="history-box">
+        <summary id="history-summary">Alert history</summary>
+        <p class="hint">Every alert of the stored days, newest first, kept for preparing a visit: an alert that
+          was not confirmed later expires when the routine's next window opens, but stays here.</p>
+        <div class="history-filter"><label for="history-user">Resident</label>
+          <select id="history-user"><option value="">all</option></select></div>
+        <div id="history" class="table-scroll"></div>
+      </details>
     </section>
 
     <section aria-labelledby="now-h">

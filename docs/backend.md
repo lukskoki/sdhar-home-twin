@@ -32,6 +32,7 @@ coverage guard below).
 | `GET /api/status` | messages read, bad messages, labels seen, broker connection, the database |
 | `GET /api/limits` | every limit the rules use, and where it comes from |
 | `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
+| `GET /api/alerts/history` | every alert of the stored days, newest first, with its local `date`, a `label` ("breakfast not confirmed") and its `outcome` (`?user=`, `?from=`, `?to=`); `GET /api/metrics` days carry their resident's alerts the same way |
 | `GET /api/metrics` | the stored daily care metrics (`?user=`, `?from=`, `?to=` as inclusive local dates `YYYY-MM-DD`; the older `?start=`/`?end=` still work; a malformed date or `from` after `to` is a 400), and `live`: this run's days so far |
 | `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
 | `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
@@ -124,6 +125,33 @@ The old shadow had no "model unsure" status, so this case is new. A window is al
 model's estimates have caught up with its deadline, not one clock tick after it. At 3600× one clock
 message moves 30 minutes, before the model has sent those minutes. Without estimates for 2 h after
 the deadline, the missing minutes count as unobserved.
+
+### Alert history
+
+A routine alert that is not confirmed later expires when the routine's next window opens: at 3600×
+about 24 s of real time after it was raised, so the live "No active alerts" is almost always what a
+carer sees after a prefill. For preparing a visit the dashboard keeps the history:
+
+- **Alert history** (in the Alerts panel, `#history` opens it): every alert of the stored days from
+  the `alerts` table, newest first: the day (a link to that day's card), the resident (or "the
+  home" for a data alert), what was not confirmed, the confidence with its reasons, and the
+  outcome: *still open*, *seen later at …*, *ended: …* (a gap's data came back), *expired: not seen
+  later*, *closed by a jump (seek or loop)*, *closed: run ended*. Filterable by resident.
+- **The day's card** in Daily care lists the alerts raised for that resident and day ("1 alert:
+  breakfast not confirmed · low confidence"), and the meals and medication trend tooltips and tables
+  give the day's alert of that metric.
+- An alert belongs to the local date its window (or gap) started and to a stored day only when that
+  day's metrics come from the alert's run, so an older, shorter recording of the same day adds
+  nothing. Routines are named by their window's start in Madrid: breakfast before 11:00, lunch
+  before 17:00, dinner after; a morning, afternoon or evening dose (wording only).
+- **No alert stays active after its run.** On startup and at every new run the store closes every
+  alert still active from an earlier run (`closed`, resolution "run ended", at that run's last
+  recorded minute): its state is gone, so nothing would resolve it. Before this an alert of run 10
+  (user1's breakfast of 11 June, from before the monitorability rule) was still active in the
+  database and returned by `/api/alerts?status=active`.
+
+After the prefill (run 59) the history holds the 9 routine alerts of the offline evaluation, all low
+confidence and expired, plus the stale v1 sensor of 18 June.
 
 ## Evaluating the alert rules
 
@@ -420,7 +448,7 @@ to the day, speed and pause it had. It takes about a minute; exit code 0 when al
 | `runs` | one per run: simulated start, wall-clock start, last simulated time |
 | `ledger` | one per resident and simulated minute: what the twin saw at the end of the minute (room, provenance, detection, house gap, ambient outage, wristband alive, heart rate, the wristband's step count if one arrived, the debounced room) and the model's estimate for that minute |
 | `health` | every gap: house gap, ambient outage, not detected, stale sensor (start, detected, end) |
-| `alerts` | every alert with its status (active, resolved, expired, closed) and resolution |
+| `alerts` | every alert with its status (active, resolved, expired, closed) and resolution; none stays active after its run ("closed: run ended") |
 | `occurrences` | every judged routine window: seen, suppressed or raised, with its reasons |
 | `daily` | one per resident and local date: the care metrics, the run they come from, its coverage (the guard above) and the minutes in the model's short history |
 | `truth` | the dataset's labels, for validation only |

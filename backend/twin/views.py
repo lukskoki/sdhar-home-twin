@@ -7,6 +7,7 @@ instead of listing the sensors it silenced.
 from __future__ import annotations
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from common.schema import TIMEZONE
 from backend.twin.state import (AMBIENT_OUTAGE, AWAY, BLE_LOST, DETECTED, ESTIMATED, HOUSE_GAP, LAST_SEEN_INSIDE,
@@ -146,6 +147,52 @@ def alert(a: Alert) -> dict:
             "confidence": a.confidence, "reasons": list(a.reasons), "user": a.user, "sensor": a.sensor,
             "activity": a.activity, "since": iso(a.since), "deadline": iso(a.deadline), "raised_at": iso(a.raised_at),
             "status": a.status, "resolved_at": iso(a.resolved_at), "resolution": a.resolution, "run_id": a.run_id}
+
+
+# ---- the alert history (store.alert_history) in the carer's words ----
+
+RUN_ENDED = "run ended"                # resolution of an alert closed because its run's state is gone
+ROUTINE_KINDS = {"meal_not_confirmed", "medication_not_confirmed"}
+
+
+def local_dt(t: datetime | str) -> datetime:
+    if isinstance(t, str):
+        t = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    return t.astimezone(ZoneInfo(TIMEZONE))
+
+
+def routine_name(activity: str | None, window_start: datetime | str) -> str:
+    """A routine named by its window's local start: breakfast (before 11:00), lunch (before 17:00),
+    dinner; a morning (before 12:00), afternoon (before 18:00) or evening dose. Wording only."""
+    t = local_dt(window_start)
+    m = t.hour * 60 + t.minute
+    if activity == "EAT":
+        return "breakfast" if m < 11 * 60 else "lunch" if m < 17 * 60 else "dinner"
+    if activity == "TAKE MEDS":
+        return ("morning" if m < 12 * 60 else "afternoon" if m < 18 * 60 else "evening") + " dose"
+    return (activity or "routine").lower()
+
+
+def alert_label(a: dict) -> str:
+    """"breakfast not confirmed", "evening dose not confirmed"; a data alert keeps its title."""
+    if a.get("kind") in ROUTINE_KINDS and a.get("since"):
+        return f"{routine_name(a.get('activity'), a['since'])} not confirmed"
+    return a.get("title") or a.get("kind") or "alert"
+
+
+def alert_outcome(a: dict) -> str:
+    """What became of an alert: still open, seen later (at ...), ended (a gap's data came back),
+    expired (not seen later before the next window), closed by a jump, or closed: run ended."""
+    status, why = a.get("status"), a.get("resolution") or ""
+    if status == "active":
+        return "still open"
+    if status == "expired":
+        return "expired: not seen later"
+    if status == "closed":
+        return "closed: run ended" if why == RUN_ENDED else "closed by a jump (seek or loop)"
+    if a.get("kind") in ROUTINE_KINDS:
+        return why or "seen later"
+    return f"ended: {why}" if why else "ended"
 
 
 def active_alerts(h: Home) -> list[dict]:

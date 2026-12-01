@@ -24,6 +24,9 @@ const MOSTLY_UNOBSERVED = 0.5;       // a metric more unobserved than this is no
 const MONITORED_ONLY = new Set(["medication"]);   // drawn only for residents whose routine is watched
 // metrics the home only sees at home (backend: out_of_home_min), and what goes unseen outside
 const AT_HOME_ONLY = { meals: "meals", medication: "doses" };
+// the alerts each chart lists for a day (the day's alerts of that resident: row.alerts)
+const ALERT_KINDS = { meals: "meal_not_confirmed", medication: "medication_not_confirmed" };
+const dayAlerts = (p) => (p.row && p.key in ALERT_KINDS ? (p.row.alerts || []).filter((a) => a.kind === ALERT_KINDS[p.key]) : []);
 const outOfHomeText = (key) => `mostly out of home (${AT_HOME_ONLY[key]} outside are not observed)`;
 
 // [metric key, title, unit label, value -> plotted number, plotted number -> text, y axis starts at 0]
@@ -68,15 +71,15 @@ function seriesPoints(days, dates, user, key, value) {
   return dates.map((d) => {
     const row = days.find((r) => r.user === user && r.date === d);
     const m = row && row.metrics[key];
-    if (!m) return { y: null, hollow: false, row: null, m: null };
+    if (!m) return { y: null, hollow: false, row: null, m: null, key };
     if (MONITORED_ONLY.has(key) && m.monitoring && !m.monitoring.monitored) {
-      return { y: null, hollow: false, row, m, unmonitored: m.monitoring.reason, v: m.value == null ? null : value(m) };
+      return { y: null, hollow: false, row, m, key, unmonitored: m.monitoring.reason, v: m.value == null ? null : value(m) };
     }
     const mostly = m.value != null && (m.unobserved_share ?? 1) > MOSTLY_UNOBSERVED;
     // a gap whose cause is time out of home: out of home for more than half of the day
     const outGap = key in AT_HOME_ONLY && (m.value == null || mostly) &&
       (m.out_of_home_min ?? 0) / (row.day_minutes || 1440) > MOSTLY_UNOBSERVED;
-    return { y: m.value == null || mostly ? null : value(m), hollow: !wellObserved(row, m), row, m, mostly,
+    return { y: m.value == null || mostly ? null : value(m), hollow: !wellObserved(row, m), row, m, mostly, key,
              outGap: outGap ? outOfHomeText(key) : null, v: m.value == null ? null : value(m) };
   });
 }
@@ -129,6 +132,11 @@ const crosshair = {
 const notMonitored = (p) => `not monitored (${p.unmonitored}): not drawn`;
 
 function tooltipLine(p, fmt) {
+  const line = baseTooltipLine(p, fmt), alerts = alertsLine(dayAlerts(p));
+  return alerts ? `${line} · ${alerts}` : line;
+}
+
+function baseTooltipLine(p, fmt) {
   if (!p.m) return "not recorded";
   if (p.unmonitored) return notMonitored(p);
   const pct = shareText(p.m.unobserved_share ?? 1);
@@ -142,6 +150,10 @@ function tooltipLine(p, fmt) {
 
 function trendTable(dates, users, points, fmt) {
   const cell = (p) => {
+    const html = baseCell(p), alerts = alertsLine(dayAlerts(p));
+    return alerts ? html.replace(/<\/td>$/, ` <span class="sub alert-sub">${esc(alerts)}</span></td>`) : html;
+  };
+  const baseCell = (p) => {
     if (!p.m) return `<td class="none">not recorded</td>`;
     const pct = shareText(p.m.unobserved_share ?? 1);
     if (p.unmonitored) return `<td class="none">${esc(p.m.headline ?? p.m.note ?? "not computable")} <span class="sub">${

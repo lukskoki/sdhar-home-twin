@@ -54,8 +54,14 @@ class TwinService:
         self.day_tail = metrics_tail(limits, self.refresh_every)   # how long after midnight a day still changes
         self.live: dict = {}                  # (user, date) -> the metrics of this run so far (unguarded)
         self.metrics_version = 0              # +1 whenever a stored day changes: the dashboard refetches
+        self.alerts_version = 0               # +1 whenever an alert is raised, resolved or closed
         self.topics = broker.topics if broker is not None else Topics()
         self.state: Home = initial_state(limits, run_id=store.last_run_id())
+        # the alerts the last process left active belong to runs whose state is gone
+        closed = store.close_alerts_of_earlier_runs(store.last_run_id() + 1)
+        store.commit()
+        if closed:
+            log.info("closed %d alert(s) left active by earlier runs (run ended)", closed)
         self.version = 0                    # +1 per applied message: the WebSocket pushes on change
         self.started = time.time()
         self.received = self.bad = self.ignored = self.truth = 0
@@ -89,6 +95,10 @@ class TwinService:
         old = self.state
         new = transition(old, msg)
         self.store.write(new)
+        if new.outputs.new_run and self.store.close_alerts_of_earlier_runs(new.run_id):
+            self.alerts_version += 1
+        if new.outputs.alerts:
+            self.alerts_version += 1
         if new.outputs.new_run and old.now is not None:
             self.refresh_metrics(old)          # the old run's last minutes, before its days go stale
             self.live = {}

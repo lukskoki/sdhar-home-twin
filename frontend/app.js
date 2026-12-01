@@ -145,6 +145,69 @@ function renderAlerts(s, recent) {
     · ${time(a.resolved_at)}</li>`).join("");
 }
 
+// ---- the alert history (GET /api/alerts/history; refetched when the WebSocket says alerts changed) ----
+
+const alertHistory = { alerts: [], version: null, timer: null };
+const HOME = "home";                 // the filter value for alerts about the home (no resident)
+
+// "breakfast not confirmed · low confidence": how one alert reads in a day's card or a tooltip
+function alertLine(a) {
+  return `${a.label} · ${a.confidence} confidence`;
+}
+function alertsLine(alerts) {
+  return alerts.length ? `${alerts.length} ${alerts.length === 1 ? "alert" : "alerts"}: ${alerts.map(alertLine).join("; ")}` : "";
+}
+
+function renderHistory() {
+  const sel = $("history-user"), want = sel.value;
+  const users = [...new Set(alertHistory.alerts.map((a) => a.user || HOME))].sort();
+  sel.innerHTML = `<option value="">all</option>` + users.map((u) => `<option value="${esc(u)}"${u === want ? " selected" : ""}>${
+    esc(u === HOME ? "the home (data)" : u)}</option>`).join("");
+  const shown = alertHistory.alerts.filter((a) => !sel.value || (a.user || HOME) === sel.value);
+  $("history-summary").textContent = `Alert history (${alertHistory.alerts.length} on the stored days)`;
+  if (!shown.length) {
+    $("history").innerHTML = `<p class="small muted">${alertHistory.alerts.length ? "No alert for this resident." :
+      "No alert on the stored days."}</p>`;
+    return;
+  }
+  $("history").innerHTML = `<table class="history"><thead><tr><th scope="col">Day</th><th scope="col">Resident</th>
+    <th scope="col">Alert</th><th scope="col">Confidence</th><th scope="col">Outcome</th></tr></thead><tbody>${
+    shown.map((a) => `<tr class="${a.status === "active" ? "open" : ""}">
+      <td><a href="#day=${esc(a.date)}" data-day="${esc(a.date)}">${esc(dateLabel(a.date))}</a><span class="sub">${a.activity ? "window from" : "since"} ${
+        clockTime(a.since || a.raised_at)}</span></td>
+      <td>${esc(a.user || "the home")}</td>
+      <td title="${esc(a.text)}">${esc(a.label)}</td>
+      <td><span class="conf-badge${a.confidence === "low" ? " low" : ""}">${esc(a.confidence)}</span>${
+        a.reasons.length ? `<span class="sub">${esc(a.reasons.join("; "))}</span>` : ""}</td>
+      <td>${a.status === "active" ? status("warning", a.outcome) : esc(a.outcome)}${a.resolved_at && a.status !== "active" && !a.outcome.startsWith("closed by a jump")
+        ? `<span class="sub">${time(a.resolved_at)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function loadHistory() {
+  fetch("/api/alerts/history").then((r) => r.json()).then((b) => { alertHistory.alerts = b.alerts; renderHistory(); }).catch(() => {});
+}
+
+// an alert was raised, resolved or closed: the history and the days' cards change
+function alertsChanged(version) {
+  if (version == null || version === alertHistory.version) return;
+  const first = alertHistory.version === null;
+  alertHistory.version = version;
+  if (first) return;                 // the page loads both on its own at start
+  clearTimeout(alertHistory.timer);
+  alertHistory.timer = setTimeout(() => { loadHistory(); loadDaily(); }, 500);
+}
+// #history in the address opens the alert history (e.g. #day=2022-06-14&history for a visit's review)
+if (/(^#|&)history\b/.test(location.hash)) $("history-box").open = true;
+$("history-user").addEventListener("change", renderHistory);
+$("history").addEventListener("click", (e) => {
+  const day = e.target.closest("a[data-day]");
+  if (!day) return;
+  e.preventDefault();
+  daily.selected = day.dataset.day;
+  renderDaily();
+  $("daily-h").scrollIntoView({ behavior: "smooth" });
+});
+
 // ---- daily care metrics (GET /api/metrics; refetched when the WebSocket says a stored day changed) ----
 
 // #day=YYYY-MM-DD in the address opens Daily care on that day (a link for a demo or a review)
@@ -225,9 +288,12 @@ function dailyCard(user, row, live) {
   // run numbers are for debugging, not for the carer: tooltip only
   const runTip = `run ${row.run_id}${older ? ` (current run ${live.run_id})` : ""}`;
   const meta = [liveNote, shortHistory(row)].filter(Boolean).join(" · ");
+  const alerts = [...(row.alerts || [])].reverse();          // in the day's order
+  const alertNote = alerts.length ? `<p class="day-alerts" title="${esc(alerts.map((a) => `${a.label}: ${a.outcome}`).join("; "))}">${
+    status("warning", alertsLine(alerts))}</p>` : "";
   return `<article class="tile">
     <h3><span>${esc(user)}</span><span class="small" title="${esc(runTip)}">${cov < 1 ? `recorded ${shareText(cov)} of the day` : "whole day recorded"}</span></h3>
-    ${meta ? `<p class="day-meta">${meta}</p>` : ""}
+    ${meta ? `<p class="day-meta">${meta}</p>` : ""}${alertNote}
     <table class="metrics"><colgroup><col class="k"><col class="v"><col class="s"><col class="u"></colgroup><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
       <th scope="col">Unobserved</th></tr></thead>
     <tbody>${METRICS.map(([k, label]) => row.metrics[k] ? metricRow(k, label, row.metrics[k]) : "").join("")}</tbody></table>
@@ -300,6 +366,7 @@ function connect() {
     if (msg.type === "state") {
       render(msg.state, msg.recent_alerts);
       metricsChanged(msg.metrics_version);
+      alertsChanged(msg.alerts_version);
     }
   };
   ws.onclose = () => {
@@ -310,4 +377,5 @@ function connect() {
 
 fetch("/api/state").then((r) => r.json()).then((s) => render(s, [])).catch(() => {});
 loadDaily();
+loadHistory();
 connect();

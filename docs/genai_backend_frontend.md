@@ -546,3 +546,42 @@ debounce; source and provenance shown everywhere).
 | Trend tables and notes (DOM of the running dashboard) | Claude | meals: user1 5 days, user2 6 days "mostly out of home"; user1's 9 June stays "mostly unobserved (56%)" (out of home less than half the day); medication: user1 "not monitored", user2 6 days mostly out of home |
 | Layout (headless Chrome, light) | Claude | notes one per line with the resident's dashed swatch |
 | Tooltip on hover | — | not hovered (headless); it uses the same reason as the table |
+
+## Session 1, continued: 1 Dec 2026, alert history
+
+### What Alex found
+The prefill (run 59) stored exactly the 9 alerts of the offline evaluation, but the dashboard never
+showed them: they expire when the next window opens (~24 s real time at 3600×), and "Recently
+resolved" lists only the current run's alerts in memory, not expired ones. An alert of run 10 (user1's
+breakfast, 11 June) was still active in the database.
+
+### What Alex decided
+1. An "Alert history" from the stored alerts table in the Alerts panel, newest first, filterable by
+   resident; "No active alerts" stays for the live part.
+2. The day's alerts in the daily card and in the trends tooltip.
+3. Close every open alert of earlier runs on startup and at a new run ("closed: run ended"), tested.
+
+### What Claude did
+- store.py: `close_alerts_of_earlier_runs(run_id)` (at that run's last ledger minute) and
+  `alert_history()` (alerts of the stored days only: same run as the day's metrics). service.py calls
+  the first on startup and at every new run, and counts `alerts_version` (sent on the WebSocket).
+- views.py: `alert_label()` ("breakfast not confirmed", named by the window's local start) and
+  `alert_outcome()`.
+- api.py: `GET /api/alerts/history?user=&from=&to=`; `/api/metrics` days carry their alerts.
+- Dashboard: the "Alert history" table (day links to the card; `#history` opens it), the day's card
+  ("2 alerts: breakfast not confirmed · low confidence; ..."), the meals and medication trend tooltips
+  and tables. A jump closes an alert at the new position's clock, so the history shows no time for
+  those (alerts.py is in the frozen rules hash and was not changed).
+- Tests (backend/tests/test_alert_history.py): startup closes a run-10 alert at its run's last minute
+  and `?status=active` is empty; a new run closes the earlier run's open alert, not the current run's;
+  the history holds the stored days' alerts newest first in words, leaves out an older recording's
+  alert, filters by resident and date; the stored day carries its resident's alerts; routine names.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 172 passed, 1 skipped |
+| Backend restart | Claude | log: "closed 1 alert(s) left active by earlier runs (run ended)"; `/api/alerts?status=active` empty |
+| `/api/alerts/history` | Claude | the 9 routine alerts of run 59 (user2: breakfast 14, 15, 17 June; evening dose 13, 14, 15, 19, 20, 22 June; all low confidence, expired) and the stale v1 sensor of 18 June |
+| Dashboard, headless Chrome, `#day=2022-06-14&history` | Claude | history open with 10 alerts, 14 June shows "breakfast not confirmed · low · model unsure for 27 min · expired: not seen later"; user2's card on 14 June: "2 alerts: breakfast not confirmed · low confidence; evening dose not confirmed · low confidence"; the meals and medication trend tables list the alert |
+| The resident filter and the trend tooltip on hover | — | not clicked or hovered (headless); the filter is a client-side filter of the same rows, the tooltip uses the same text as the table |

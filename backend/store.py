@@ -4,7 +4,9 @@
   ledger   one row per resident and simulated minute: what the twin saw (from the transition) and
            the model's estimate for that minute (added when it arrives, which is a little later)
   health   every gap: house gap, ambient outage, a resident not detected, a stale sensor
-  alerts   every alert, raised, resolved or closed (a replayed day replaces its alerts by id)
+  alerts   every alert, raised, resolved, expired or closed (a replayed day replaces its alerts by id).
+           An alert still active from an earlier run is closed ("closed: run ended") on startup and
+           at every new run: that run's state is gone, so nothing would ever resolve it
   occurrences  every judged routine window: seen, suppressed or raised
   daily    one row per resident and local date: the care metrics (metrics.py) with the run they come
            from and the share of the day that run recorded (coverage). A recomputed day replaces the
@@ -26,7 +28,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.twin.state import Home
-from backend.twin.views import iso
+from backend.twin import views
+from backend.twin.views import RUN_ENDED, iso
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -142,6 +145,18 @@ class Store:
                                          iso(x.evaluated_at), iso(x.seen_later_at)) for x in o.occurrences])
         self.pending += len(o.closed_minutes) + len(o.estimates) + len(gaps) + len(o.alerts) + int(o.new_run)
 
+    def close_alerts_of_earlier_runs(self, run_id: int) -> int:
+        """Close every alert still active from a run before run_id ("closed: run ended"), at the last
+        minute that run recorded. Its state is gone (the backend restarted, or a new run began), so
+        nothing would resolve it, and /api/alerts?status=active would keep returning it. Returns how
+        many were closed."""
+        cur = self.conn.execute(
+            "UPDATE alerts SET status = 'closed', resolution = ?, resolved_at = COALESCE("
+            "(SELECT MAX(minute) FROM ledger WHERE ledger.run_id = alerts.run_id), raised_at) "
+            "WHERE status = 'active' AND run_id < ?", (RUN_ENDED, run_id))
+        self.pending += cur.rowcount
+        return cur.rowcount
+
     def ledger(self, run_id: int, user: str, start: datetime, end: datetime) -> list[dict]:
         """The ledger rows of one run and resident with start <= minute < end, minute as a datetime."""
         rows = self.conn.execute("SELECT * FROM ledger WHERE run_id = ? AND user = ? AND minute >= ? AND minute < ? "
@@ -205,4 +220,30 @@ def recent_alerts(path: Path | str, limit: int = 20, status: str | None = None) 
         d = dict(r)
         d["reasons"] = json.loads(d["reasons"] or "[]")
         out.append(d)
+    return out
+
+
+def alert_history(path: Path | str, user: str | None = None, start: str | None = None,
+                  end: str | None = None) -> list[dict]:
+    """Every alert of the stored days, newest first, with its local `date`, a `label` ("breakfast not
+    confirmed") and its `outcome` (views.alert_outcome). An alert belongs to the local date its window
+    or gap started, and to a stored day only if that day's metrics come from the alert's run: the
+    alerts of an earlier or later recording of the same day are left out, as the daily panel leaves
+    out its metrics. A data alert (no resident) belongs to a date stored for either resident from its
+    run; with ?user= only that resident's alerts are returned. Dates are inclusive YYYY-MM-DD."""
+    with closing(connect(path, readonly=True)) as conn:
+        stored = {(r["user"], r["date"]): r["run_id"] for r in conn.execute("SELECT user, date, run_id FROM daily")}
+        rows = conn.execute("SELECT * FROM alerts").fetchall()
+    out = []
+    for r in rows:
+        a = dict(r)
+        a["reasons"] = json.loads(a["reasons"] or "[]")
+        d = views.local_dt(a["since"] or a["raised_at"]).date().isoformat()
+        if (start and d < start) or (end and d > end) or (user and a["user"] != user):
+            continue
+        owners = [a["user"]] if a["user"] else sorted({u for u, dd in stored if dd == d})
+        if not any(stored.get((u, d)) == a["run_id"] for u in owners):
+            continue
+        out.append({**a, "date": d, "label": views.alert_label(a), "outcome": views.alert_outcome(a)})
+    out.sort(key=lambda a: a["since"] or a["raised_at"], reverse=True)
     return out
