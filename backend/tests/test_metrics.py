@@ -377,6 +377,32 @@ def test_a_lower_coverage_never_replaces_a_stored_day(tmp_path):
     assert daily_rows(store.path, "user1")[0]["run_id"] == 3
 
 
+
+def test_a_row_of_an_older_metrics_version_is_always_replaced(tmp_path):
+    # 24 June: a complete-looking old row (computed with the old steps rule) must not survive a
+    # recording with less coverage once the metric definitions changed
+    store = Store(tmp_path / "t.sqlite")
+    now = datetime(2022, 6, 25, tzinfo=timezone.utc)
+    old = {"user": "user1", "date": "2022-06-24", "coverage": 0.084, "metrics": {"steps": {"unobserved_share": 0.916}}}
+    new = {"user": "user1", "date": "2022-06-24", "coverage": 0.05, "metrics": {"steps": {"unobserved_share": 1.0}}}
+    assert store.put_daily(old, 29, now, "aaaaaaaaaaaa")
+    assert store.put_daily(new, 67, now, "bbbbbbbbbbbb")                   # lower coverage, newer definitions
+    store.commit()
+    (got,) = daily_rows(store.path, "user1")
+    assert (got["run_id"], got["metrics_version"]) == (67, "bbbbbbbbbbbb")
+    # within one version the coverage guard holds again
+    assert not store.put_daily({**new, "coverage": 0.01}, 68, now, "bbbbbbbbbbbb")
+    # a row from before the column existed (no version) is replaced too
+    store.conn.execute("UPDATE daily SET metrics_version = NULL, coverage = 1.0")
+    assert store.put_daily({**new, "coverage": 0.01}, 69, now, "bbbbbbbbbbbb")
+
+
+def test_the_definitions_version_follows_the_code_settings_and_routines():
+    v = M.definitions_version(RULES, (), 14400.0)
+    assert v == M.definitions_version(M.MetricRules(), (), 14400.0) and len(v) == 12
+    assert M.definitions_version(M.MetricRules(meal_min_minutes=RULES.meal_min_minutes + 1), (), 14400.0) != v
+    assert M.definitions_version(RULES, (), 7200.0) != v
+
 def test_old_databases_get_the_new_ledger_column(tmp_path):
     import sqlite3
     path = tmp_path / "old.sqlite"

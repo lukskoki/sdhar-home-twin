@@ -36,7 +36,7 @@ coverage guard below).
 | `GET /api/metrics` | the stored daily care metrics (`?user=`, `?from=`, `?to=` as inclusive local dates `YYYY-MM-DD`; the older `?start=`/`?end=` still work; a malformed date or `from` after `to` is a 400), and `live`: this run's days so far |
 | `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
 | `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
-| `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_version` so the page refetches the days when one changes |
+| `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_changes` (and `alerts_changes`) so the page refetches the days and the alert history when they change |
 
 ## What the twin knows
 
@@ -340,7 +340,14 @@ between two minute marks. The ledger records the settled room every minute.
 
 **Storing a day (D6).** The `daily` table keeps one row per resident and local date, with the run it
 comes from and its coverage, the share of the day's minutes that run recorded. A recomputed day
-replaces the stored one only if its coverage is at least as high. The service recomputes a day every 30 simulated minutes until nothing can change it any more: its
+replaces the stored one only if its coverage is at least as high, **within one metrics version**.
+Each row stores `metrics_version`, a hash of the metric definitions it was computed with
+(`metrics.py`, the `metrics` settings, the routines' monitoring, the model's lookback:
+`metrics.definitions_version`). A row of another version is always replaced, whatever its
+coverage, so a changed rule never lives on in an old complete-looking day. Before this the 24 June
+stub (2 hours, run 29) kept the old steps rule through a re-run, because the re-run's recording of
+it was not longer. `GET /api/metrics` gives the backend's current `metrics_version` and each row's.
+The service recomputes a day every 30 simulated minutes until nothing can change it any more: its
 last estimates (2 h after the day ends), and the judgement of a usual window that starts that day
 and ends after midnight. user2's medication window opens at 22:51 and lasts 171 min, so with the
 1-hour grace and the 2-hour wait its day is recomputed until about 04:15 the next morning (before
@@ -467,7 +474,7 @@ to the day, speed and pause it had. It takes about a minute; exit code 0 when al
 | `health` | every gap: house gap, ambient outage, not detected, stale sensor (start, detected, end) |
 | `alerts` | every alert with its status (active, resolved, expired, closed) and resolution; none stays active after its run ("closed: run ended") |
 | `occurrences` | every judged routine window: seen, suppressed or raised, with its reasons |
-| `daily` | one per resident and local date: the care metrics, the run they come from, its coverage (the guard above) and the minutes in the model's short history |
+| `daily` | one per resident and local date: the care metrics, the run they come from, its coverage (the guard above), the metrics version it was computed with and the minutes in the model's short history |
 | `truth` | the dataset's labels, for validation only |
 
 An existing database (the volume) gets new columns when the backend starts.

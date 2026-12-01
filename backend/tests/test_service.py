@@ -87,12 +87,13 @@ def test_metrics_are_stored_per_local_day_and_served(service):
     body = client.get("/api/metrics", params={"user": "user1"}).json()
     (day,) = body["days"]
     assert day["date"] == "2022-06-10" and day["run_id"] == service.state.run_id
+    assert day["metrics_version"] == service.metrics_version == body["metrics_version"]   # stored with the row
     assert day["coverage"] == round(3 / 1440, 3)
     meals = day["metrics"]["meals"]
     assert meals["value"] == 0 and meals["headline"] == "no meal seen" and "at least" not in meals["note"]
     assert "part of the day was unobserved" in meals["note"]
     assert [r["date"] for r in body["live"]] == ["2022-06-10"]
-    assert service.metrics_version >= 1
+    assert service.metrics_changes >= 1
     # every recorded minute is in the model's short history: the run started 3 minutes ago
     assert day["short_history_minutes"] == 3 and day["short_history"]["lookback_min"] == 240
 

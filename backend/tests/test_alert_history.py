@@ -67,11 +67,11 @@ def test_a_new_run_closes_the_earlier_runs_open_alerts(tmp_path, limits):
     put_alert(store, "stale-from-run-1", run1, status="active", resolution=None)
     clock(service, at(1))
     assert status_of(store, "stale-from-run-1")[0] == "active"            # same run: left alone
-    before = service.alerts_version
+    before = service.alerts_changes
     clock(service, at(-600))                                               # a seek back: a new run
     assert service.state.run_id == run1 + 1
     assert status_of(store, "stale-from-run-1")[:2] == ("closed", views.RUN_ENDED)
-    assert service.alerts_version > before
+    assert service.alerts_changes > before
 
 
 # ---- 1 and 2: the history of the stored days ----

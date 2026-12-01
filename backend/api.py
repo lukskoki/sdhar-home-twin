@@ -87,14 +87,15 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
             if a["user"]:
                 by_day.setdefault((a["user"], a["date"]), []).append(a)
         days = [{**d, "alerts": by_day.get((d["user"], d["date"]), [])} for d in days]
-        return {"tz": "Europe/Madrid", "run_id": service.state.run_id, "version": service.metrics_version,
-                "alerts_version": service.alerts_version, "days": days, "live": live}
+        return {"tz": "Europe/Madrid", "run_id": service.state.run_id, "changes": service.metrics_changes,
+                "metrics_version": service.metrics_version,
+                "alerts_changes": service.alerts_changes, "days": days, "live": live}
 
     @app.get("/api/alerts/history", summary="Every alert of the stored days, newest first")
     def alerts_history(user: str | None = None, from_: str | None = Query(None, alias="from"),
                        to: str | None = None) -> dict:
         start, end = local_date_range(from_, to, None, None)
-        return {"tz": "Europe/Madrid", "version": service.alerts_version,
+        return {"tz": "Europe/Madrid", "changes": service.alerts_changes,
                 "alerts": alert_history(service.store.path, user, start, end)}
 
     @app.get("/api/validation", summary="EVALUATION ONLY: the twin against the dataset's labels, per stored day")
@@ -119,8 +120,8 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
                     seen = service.version
                     await socket.send_json({"type": "state", "state": views.state(service.state),
                                             "recent_alerts": list(service.recent),
-                                            "metrics_version": service.metrics_version,
-                                            "alerts_version": service.alerts_version})
+                                            "metrics_changes": service.metrics_changes,
+                                            "alerts_changes": service.alerts_changes})
                 await asyncio.sleep(1.0 / pushes_per_s)
         except (WebSocketDisconnect, RuntimeError):
             return

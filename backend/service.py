@@ -52,9 +52,11 @@ class TwinService:
         self.refresh_every = timedelta(minutes=float(settings.get("metrics", {}).get("refresh_every_min", 30)))
         self.last_refresh = None              # simulated time of the last metrics refresh
         self.day_tail = metrics_tail(limits, self.refresh_every)   # how long after midnight a day still changes
+        # the metric definitions' version: a stored day of another version is always replaced
+        self.metrics_version = metrics.definitions_version(self.rules, limits.routines, limits.model_lookback_s)
         self.live: dict = {}                  # (user, date) -> the metrics of this run so far (unguarded)
-        self.metrics_version = 0              # +1 whenever a stored day changes: the dashboard refetches
-        self.alerts_version = 0               # +1 whenever an alert is raised, resolved or closed
+        self.metrics_changes = 0              # +1 whenever a stored day changes: the dashboard refetches
+        self.alerts_changes = 0               # +1 whenever an alert is raised, resolved or closed
         self.topics = broker.topics if broker is not None else Topics()
         self.state: Home = initial_state(limits, run_id=store.last_run_id())
         # the alerts the last process left active belong to runs whose state is gone
@@ -96,9 +98,9 @@ class TwinService:
         new = transition(old, msg)
         self.store.write(new)
         if new.outputs.new_run and self.store.close_alerts_of_earlier_runs(new.run_id):
-            self.alerts_version += 1
+            self.alerts_changes += 1
         if new.outputs.alerts:
-            self.alerts_version += 1
+            self.alerts_changes += 1
         if new.outputs.new_run and old.now is not None:
             self.refresh_metrics(old)          # the old run's last minutes, before its days go stale
             self.live = {}
@@ -137,10 +139,10 @@ class TwinService:
                                     routines=self.limits.routines)
                 row["run_id"] = h.run_id
                 self.live[(user, row["date"])] = row
-                if self.store.put_daily(row, h.run_id, h.now):
+                if self.store.put_daily(row, h.run_id, h.now, self.metrics_version):
                     stored.append(row)
         if stored:
-            self.metrics_version += 1
+            self.metrics_changes += 1
             if self.publisher is not None and self.conn.connected.is_set():
                 self.publisher.metrics(stored)
         return stored

@@ -11,7 +11,9 @@
   daily    one row per resident and local date: the care metrics (metrics.py) with the run they come
            from and the share of the day that run recorded (coverage). A recomputed day replaces the
            stored one only if its coverage is at least as high (D6), so a seek into the middle of a day
-           never overwrites the complete day a prefill recorded.
+           never overwrites the complete day a prefill recorded. The guard holds only within one
+           metrics version (metrics.definitions_version): a row computed with other metric
+           definitions is always replaced, so a changed rule never survives in an old complete day.
   truth    the dataset's labels (true_activity), for the validation view only. Nothing that feeds
            the state or the care metrics reads this table.
 
@@ -55,7 +57,7 @@ CREATE TABLE IF NOT EXISTS occurrences (
   evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (routine_id, start));
 CREATE TABLE IF NOT EXISTS daily (
   user TEXT NOT NULL, date TEXT NOT NULL, run_id INTEGER NOT NULL, coverage REAL NOT NULL, computed_at TEXT,
-  metrics TEXT NOT NULL, PRIMARY KEY (user, date));
+  metrics TEXT NOT NULL, metrics_version TEXT, PRIMARY KEY (user, date));
 CREATE TABLE IF NOT EXISTS truth (
   user TEXT NOT NULL, ts TEXT NOT NULL, activity TEXT, PRIMARY KEY (user, ts));
 """
@@ -63,7 +65,7 @@ CREATE TABLE IF NOT EXISTS truth (
 OBS_COLS = ["room", "room_provenance", "detection", "reading", "house_gap", "ambient_outage", "band_alive",
             "bpm", "settled_room", "steps_counter"]
 # columns added after a database could already exist (the volume twin-data keeps it): added on open
-MIGRATIONS = {"ledger": {"settled_room": "TEXT", "steps_counter": "REAL"}}
+MIGRATIONS = {"ledger": {"settled_room": "TEXT", "steps_counter": "REAL"}, "daily": {"metrics_version": "TEXT"}}
 EST_COLS = ["activity", "model_activity", "confidence", "grp", "status", "warnings"]
 
 
@@ -92,9 +94,13 @@ ALERTS = _upsert("alerts", ["id"], ALERT_COLS)
 OCC_COLS = ["run_id", "user", "activity", "level", "deadline", "status", "seen", "seen_min", "confidence", "reasons",
             "evaluated_at", "seen_later_at"]
 OCCURRENCES = _upsert("occurrences", ["routine_id", "start"], OCC_COLS)
-DAILY = ("INSERT INTO daily (user, date, run_id, coverage, computed_at, metrics) VALUES (?, ?, ?, ?, ?, ?) "
+# the coverage guard (D6) holds only between rows of the same metrics version: a row computed with
+# other metric definitions (an older backend) is always replaced
+DAILY = ("INSERT INTO daily (user, date, run_id, coverage, computed_at, metrics, metrics_version) "
+         "VALUES (?, ?, ?, ?, ?, ?, ?) "
          "ON CONFLICT (user, date) DO UPDATE SET run_id=excluded.run_id, coverage=excluded.coverage, "
-         "computed_at=excluded.computed_at, metrics=excluded.metrics WHERE excluded.coverage >= daily.coverage")
+         "computed_at=excluded.computed_at, metrics=excluded.metrics, metrics_version=excluded.metrics_version "
+         "WHERE excluded.coverage >= daily.coverage OR daily.metrics_version IS NOT excluded.metrics_version")
 HEALTH = _upsert("health", ["run_id", "kind", "user", "sensor", "start"], ["detected_at", "end_ts", "reading", "last_room"])
 
 
@@ -169,10 +175,11 @@ class Store:
                                  "ORDER BY start", (run_id, user, iso(start), iso(end))).fetchall()
         return [{**dict(r), "reasons": json.loads(r["reasons"] or "[]")} for r in rows]
 
-    def put_daily(self, row: dict, run_id: int, computed_at: datetime) -> bool:
-        """Store a day's metrics unless the stored row has a higher coverage. True if stored."""
+    def put_daily(self, row: dict, run_id: int, computed_at: datetime, version: str | None = None) -> bool:
+        """Store a day's metrics unless the stored row has a higher coverage and the same metrics
+        version; a row of another version is always replaced. True if stored."""
         cur = self.conn.execute(DAILY, (row["user"], row["date"], run_id, row["coverage"], iso(computed_at),
-                                        json.dumps(row)))
+                                        json.dumps(row), version))
         self.pending += 1
         return cur.rowcount > 0
 
@@ -206,7 +213,8 @@ def daily_rows(path: Path | str, user: str | None = None, start: str | None = No
             args.append(v)
     with closing(connect(path, readonly=True)) as conn:
         rows = conn.execute(q + " ORDER BY date, user", args).fetchall()
-    return [{**json.loads(r["metrics"]), "run_id": r["run_id"], "computed_at": r["computed_at"]} for r in rows]
+    return [{**json.loads(r["metrics"]), "run_id": r["run_id"], "computed_at": r["computed_at"],
+             "metrics_version": r["metrics_version"]} for r in rows]
 
 
 def recent_alerts(path: Path | str, limit: int = 20, status: str | None = None) -> list[dict]:

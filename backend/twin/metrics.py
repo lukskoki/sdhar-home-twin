@@ -30,8 +30,11 @@ from labels.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import json
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from pathlib import Path
 from statistics import mean
 
 from backend.twin import alerts
@@ -61,6 +64,17 @@ class MetricRules:
         if "min_support" in (settings.get("routines") or {}):
             m["routine_min_support"] = settings["routines"]["min_support"]
         return cls(**{k: type(getattr(cls, k))(m[k]) for k in cls.__dataclass_fields__ if k in m})
+
+
+def definitions_version(rules: "MetricRules", routines=(), lookback_s: float | None = None) -> str:
+    """The version of the metric definitions a daily row was computed with: a hash of this module's
+    code and of everything else its rows depend on (the metric settings, the routines whose
+    monitoring the meals and doses report, the model's lookback for the short history). The store
+    always replaces a row of another version, whatever its coverage (store.put_daily)."""
+    h = hashlib.sha256(Path(__file__).read_bytes())
+    h.update(json.dumps({"rules": asdict(rules), "routines": [asdict(r) for r in routines],
+                         "lookback_s": lookback_s}, sort_keys=True, default=str).encode())
+    return h.hexdigest()[:12]
 
 
 # ---- time ----

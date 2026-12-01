@@ -365,8 +365,8 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === "state") {
       render(msg.state, msg.recent_alerts);
-      metricsChanged(msg.metrics_version);
-      alertsChanged(msg.alerts_version);
+      metricsChanged(msg.metrics_changes);
+      alertsChanged(msg.alerts_changes);
     }
   };
   ws.onclose = () => {

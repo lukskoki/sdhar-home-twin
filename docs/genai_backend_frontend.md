@@ -617,3 +617,29 @@ breakfast, 11 June) was still active in the database.
 | Prefill re-run (run 67, 32 resident-days) | Claude | 14 June user1: steps 7,925 at 23:25, 2 % unobserved (was 95 %); heart rate 95 % unchanged; user2 5,915, 2 %; 12 June user1 not computable, 100 %; alert history still 10 alerts |
 | 14 June cards in the dashboard (DOM, headless Chrome) | Claude | "Steps 7,925 … 2%", "Heart rate 53 bpm … 95%", "Sleep 5 h 41 min 00:00 → 05:41" |
 | 24 June (the replay's 2-hour stub) | Claude | still the row of run 29, computed before this change (the coverage guard keeps it): its steps read 92 % unobserved instead of 100 %; not drawn either way |
+
+## Session 1, continued: 1 Dec 2026, metrics version per stored day
+
+### What Alex decided
+The 24 June stub kept the old steps rule because the coverage guard only compares coverage. Store a
+metrics version (a hash of the metric definitions and settings) per daily row; a row of an older
+version is always replaced, whatever its coverage.
+
+### What Claude did
+- `metrics.definitions_version(rules, routines, lookback_s)`: a 12-character hash of metrics.py, the
+  metric settings (MetricRules), the routines (their monitoring is in the meals and doses rows) and the
+  model's lookback (short history). The service computes it at startup.
+- store.py: column `daily.metrics_version` (added to an existing database on startup); the upsert
+  replaces a row when the coverage is at least as high *or* the stored version differs (or is missing).
+  `daily_rows` and `GET /api/metrics` return each row's version and the backend's current one.
+- The service's change counters, which the WebSocket uses to trigger refetches, are renamed
+  `metrics_changes` / `alerts_changes` so they are not confused with the new version.
+- Tests: an old-version row with more coverage is replaced, the guard holds again within one version,
+  a row without a version is replaced; the hash changes with a setting and with the lookback; the
+  service stores its version with each row.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 177 passed, 1 skipped |
+| Prefill re-run (32 resident-days) | Claude | every stored row has metrics_version 7a809863d4ab (32 of 32 in the database, none missing); 24 June now from the new run (coverage 8.3 %), steps not computable, 100 % unobserved |
