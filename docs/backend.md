@@ -48,7 +48,7 @@ timeline in Madrid time (`GET /api/day`, [frontend/timeline.js](../frontend/time
   hygiene, housework, medication, leisure, work, out home, other); a minute the model was unsure of
   shows its best guess, faded; a minute without an estimate (not recorded, house gap, the model's
   "no data") is grey hatched;
-- the **out of home** lane: BLE away solid, the hall rule's likely out faded, location unobserved
+- the **out of home** lane, in one slate: BLE away solid, the hall rule's likely out lighter and striped, location unobserved
   hatched, at home empty. It reads the minutes as the daily metric does, so its minutes add up to
   "Time out of home";
 - the day's **alerts** as markers at the time they were raised; a click shows the alert and outlines
@@ -63,9 +63,11 @@ the live day until another day is picked.
 
 Everything else is in collapsed sections below, in this order, each with a one-line summary in its
 header: Now (the resident tiles), Daily care, Trends, Data quality, Alert history, Validation. The
-explanations sit inside those sections or in tooltips. Activity colours are the eight categorical
-slots of the dataviz reference palette, one per group in a fixed order; "other" is a neutral grey,
-so no ninth hue is generated.
+explanations sit inside those sections or in tooltips. Activity colours: seven hues and two
+neutrals (out home slate, other grey). Any two groups can be neighbours in a band, so the set is
+checked on all pairs with the dataviz validator, in both modes, for normal and colour-blind vision
+(no difference rests on red vs green). Medication, what carers look for, is the strongest mark. The
+out-of-home lane uses the out-home slate only: BLE away solid, likely out lighter and striped.
 
 ## What the twin knows
 

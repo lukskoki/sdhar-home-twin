@@ -216,17 +216,23 @@ table.confusion td.n { background: none; color: var(--text-secondary); text-alig
 
 
 /* ---- Today: the day timeline (timeline.js) and the active alerts ---- */
-/* activity groups: the dataviz reference palette's eight categorical slots in their fixed order;
-   OTHER a neutral grey (no ninth hue). Out of home reuses the OUT HOME slot. */
+/* activity groups. Any two can sit side by side in a band, so the set is checked on ALL pairs (not
+   only neighbours) with the dataviz validator, both modes: the seven hues pass the lightness band,
+   the chroma floor, colour-blind separation (protan/deutan, worst pair: light 13.9, dark 8.7; target
+   8) and the normal-vision floor (light 18.3, dark 16.8; floor 15). With the two neutrals added
+   (out home slate, other grey) every pair still clears it (light 13.1 / 18.0, dark 8.7 / 16.8).
+   Red vs green never carries the difference: food and leisure differ in lightness too. Medication,
+   what carers look for, is the strongest mark: deep purple on light (9:1 against white), bright
+   magenta on dark (5.6:1). Out home is a neutral slate: it is not an activity at home. */
 :root {
-  --g-sleep: #257de0; --g-food: #f47230; --g-hygiene: #00b894; --g-housework: #f2a600;
-  --g-medication: #ee7fac; --g-leisure: #008a17; --g-work: #6a4ce2; --g-out-home: #ec4647; --g-other: #9a9a9a;
+  --g-sleep: #3663e2; --g-food: #912c06; --g-hygiene: #20af9a; --g-housework: #bb7a00;
+  --g-medication: #85058e; --g-leisure: #9acb20; --g-work: #a394fe; --g-out-home: #666e79; --g-other: #d1d1d1;
   --hatch: #c9c9c5; --track: #f1f1ee;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --g-sleep: #338ced; --g-food: #e76624; --g-hygiene: #00a888; --g-housework: #d28e05;
-    --g-medication: #e24d8b; --g-leisure: #0aac23; --g-work: #9887ef; --g-out-home: #eb6263; --g-other: #7a7a7a;
+    --g-sleep: #2055cf; --g-food: #d63900; --g-hygiene: #0bb68e; --g-housework: #c6912d;
+    --g-medication: #f14ecd; --g-leisure: #098239; --g-work: #9986fe; --g-out-home: #727e90; --g-other: #4d4d4d;
     --hatch: #4a4a4a; --track: #202020;
   }
 }
@@ -266,8 +272,13 @@ section.today { padding: 14px 18px 16px; }
 .seg.low { opacity: .35; }
 .seg.none, .seg.unobserved, .sw.none {
   background: repeating-linear-gradient(135deg, var(--hatch) 0 1.5px, transparent 1.5px 5px), var(--unk-bg); }
+/* out of home: one hue (the OUT HOME slate). Observed (BLE away) solid; estimated (the hall rule's
+   likely out) lighter with slate stripes, the "faded = less sure" convention as a pattern. Its
+   stripes run the other way from the grey "no data" hatching and are slate, never grey */
 .seg.out_observed, .sw.out_observed { background: var(--g-out-home); }
-.seg.out_estimated, .sw.out_estimated { background: var(--g-out-home); opacity: .35; }
+.seg.out_estimated, .sw.out_estimated {
+  background: repeating-linear-gradient(45deg, var(--g-out-home) 0 2px, transparent 2px 5px),
+    color-mix(in srgb, var(--g-out-home) 30%, var(--surface-1)); }
 .tl-now { position: absolute; top: 0; bottom: -2px; width: 2px; margin-left: -1px; background: var(--text-primary); z-index: 2;
   pointer-events: none; }
 .tl-cursor { position: absolute; top: 22px; bottom: 0; width: 1px; background: var(--text-primary); opacity: .6; z-index: 2;

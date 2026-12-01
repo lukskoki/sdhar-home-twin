@@ -4,16 +4,16 @@
 //
 //   activity lane  one colour per activity group; faded = the model unsure (its best guess);
 //                  grey hatched = no estimate (not recorded, a house gap, the model's "no data")
-//   out of home    solid = BLE away (observed), faded = the hall rule's likely out (estimated),
+//   out of home    solid slate = BLE away (observed), striped lighter slate = the hall rule's likely out (estimated),
 //                  hatched = location unobserved, empty = at home
 //   markers        the day's alerts at the time they were raised; click for the details. An alert
 //                  raised after midnight (a late-evening dose) sits at the right edge, marked +1 d
 //   now            a line at the simulated time on the live day; nothing is drawn after it
 //
-// Colours: the eight categorical slots of the dataviz reference palette in their fixed order, one
-// per group (style.css); OTHER is a neutral grey, so no ninth hue is generated. Adjacent bands can
-// be any two groups, so identity never rests on colour alone: the legend, and the hover readout
-// names the activity of every minute.
+// Colours (style.css): seven hues and two neutrals (out home slate, other grey), validated on all
+// pairs for normal and colour-blind vision, since any two groups can be neighbours; medication is
+// the strongest mark. The out-of-home lane is one hue: solid observed, striped lighter estimated.
+// Identity never rests on colour alone: the legend, and the hover readout names every minute.
 "use strict";
 
 const GROUPS = [["SLEEP", "sleep"], ["FOOD", "food"], ["HYGIENE", "hygiene"], ["HOUSEWORK", "housework"],
