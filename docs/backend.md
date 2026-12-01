@@ -319,6 +319,7 @@ own chart and unit, never a second axis.
 | filled point | a well-observed day: the run recorded at least 90 % of it, and less than 10 % of the metric's span was unobserved |
 | hollow point, dashed line into it | a partly observed day: the value may be "at least" (the tooltip and table give the unobserved share and the note) |
 | no medication line for a resident, "not monitored" above the chart | that resident's dose routine is not monitored (user1: irregular routine). "No dose seen" is not a missed dose, so a 0 would mislead; the table still lists the counts |
+| gap with "mostly out of home" (meals, medication) | the resident was out of home for more than half the day, so most of it was unobserved for a metric the home only sees at home: "mostly out of home (meals outside are not observed)" in the tooltip, the table and the note above the chart ("user2: 6 days mostly out of home ..."), distinct from "not computable" and "mostly unobserved". The same 50 % rule decides the gap |
 | gap in the line | the twin could not compute the metric that day (no observed sleep onset, no step count, ...), or more than half of its span was unobserved: never drawn as 0. The table still lists such a value as "mostly unobserved". Without this rule the replay's last two hours (24 June, 8 % of the day) showed as a drop to 0 meals and 0 h out of home. The 50 % is a display convention, not derived from data (below) |
 
 **The 50 % gap cut-off is a display convention, not derived from data.** Nothing in the data

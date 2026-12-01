@@ -10,6 +10,9 @@
 //   - a gap is a day the twin could not compute (never drawn as 0), or one whose metric was more
 //     than half unobserved: a count from a 2-hour stub of a day would read as a drop to 0. The
 //     table still lists it as "mostly unobserved";
+//   - for meals and medication, which the home can only see at home, a gap because the resident was
+//     out of home for more than half the day says so: "mostly out of home (meals outside are not
+//     observed)", distinct from "not computable" and "mostly unobserved";
 //   - medication has no line for a resident whose dose routine is not monitored (user1's is
 //     irregular): "no dose seen" there is not a missed dose, so a 0 would mislead. The chart says
 //     "not monitored" for that resident instead, and the table lists the counts;
@@ -19,6 +22,9 @@
 const WELL_OBSERVED = { coverage: 0.9, unobserved: 0.1 };
 const MOSTLY_UNOBSERVED = 0.5;       // a metric more unobserved than this is not drawn
 const MONITORED_ONLY = new Set(["medication"]);   // drawn only for residents whose routine is watched
+// metrics the home only sees at home (backend: out_of_home_min), and what goes unseen outside
+const AT_HOME_ONLY = { meals: "meals", medication: "doses" };
+const outOfHomeText = (key) => `mostly out of home (${AT_HOME_ONLY[key]} outside are not observed)`;
 
 // [metric key, title, unit label, value -> plotted number, plotted number -> text, y axis starts at 0]
 const TREND_METRICS = [
@@ -67,8 +73,11 @@ function seriesPoints(days, dates, user, key, value) {
       return { y: null, hollow: false, row, m, unmonitored: m.monitoring.reason, v: m.value == null ? null : value(m) };
     }
     const mostly = m.value != null && (m.unobserved_share ?? 1) > MOSTLY_UNOBSERVED;
+    // a gap whose cause is time out of home: out of home for more than half of the day
+    const outGap = key in AT_HOME_ONLY && (m.value == null || mostly) &&
+      (m.out_of_home_min ?? 0) / (row.day_minutes || 1440) > MOSTLY_UNOBSERVED;
     return { y: m.value == null || mostly ? null : value(m), hollow: !wellObserved(row, m), row, m, mostly,
-             v: m.value == null ? null : value(m) };
+             outGap: outGap ? outOfHomeText(key) : null, v: m.value == null ? null : value(m) };
   });
 }
 
@@ -123,6 +132,7 @@ function tooltipLine(p, fmt) {
   if (!p.m) return "not recorded";
   if (p.unmonitored) return notMonitored(p);
   const pct = shareText(p.m.unobserved_share ?? 1);
+  if (p.outGap) return `${p.v != null ? `${fmt(p.v)} · ` : ""}${p.outGap}: not drawn`;
   if (p.y == null) return p.mostly ? `mostly unobserved (${pct}): not drawn` : p.m.note || "not computable";
   const parts = [fmt(p.y), `${pct} unobserved`];
   if (p.row.coverage < 1) parts.push(`day ${Math.round(p.row.coverage * 100)}% recorded`);
@@ -136,6 +146,8 @@ function trendTable(dates, users, points, fmt) {
     const pct = shareText(p.m.unobserved_share ?? 1);
     if (p.unmonitored) return `<td class="none">${esc(p.m.headline ?? p.m.note ?? "not computable")} <span class="sub">${
       esc(notMonitored(p))}</span></td>`;
+    if (p.outGap) return `<td class="none">${p.v != null ? `${esc(fmt(p.v))} ` : ""}<span class="sub">${esc(p.outGap)}, not drawn (${
+      pct} unobserved)</span></td>`;
     if (p.mostly) return `<td class="none">${esc(fmt(p.v))} <span class="sub">mostly unobserved (${pct}), not drawn${
       p.m.note ? `; ${esc(p.m.note)}` : ""}</span></td>`;
     if (p.y == null) return `<td class="none">${esc(p.m.note || "not computable")}</td>`;
@@ -157,8 +169,10 @@ function summary(title, users, points, fmt) {
   return `${title}: ` + users.map((u) => {
     if (off.has(u)) return `${u} not monitored (${off.get(u)}), not drawn`;
     const ys = points[u].filter((p) => p.y != null);
-    return ys.length ? `${u} from ${fmt(Math.min(...ys.map((p) => p.y)))} to ${fmt(Math.max(...ys.map((p) => p.y)))} over ${ys.length} days`
-      : `${u} not computable on any day`;
+    const out = points[u].filter((p) => p.outGap);
+    const outText = out.length ? `, ${out.length} more days ${out[0].outGap}` : "";
+    return (ys.length ? `${u} from ${fmt(Math.min(...ys.map((p) => p.y)))} to ${fmt(Math.max(...ys.map((p) => p.y)))} over ${ys.length} days`
+      : `${u} not computable on any day`) + outText;
   }).join("; ") + ". The table below lists every day.";
 }
 
@@ -238,9 +252,15 @@ function renderTrends(days) {
     const canvas = $(`trend-${key}`);
     canvas.setAttribute("aria-label", summary(title, users, points, fmt));
     const off = unmonitored(users, points), note = $(`trend-note-${key}`);
-    note.hidden = !off.length;
-    note.innerHTML = off.map(([u, why]) => `<span class="swatch s${esc(u.replace("user", ""))}"></span>${
-      esc(u)}: not monitored (${esc(why)}), no line`).join(" · ");
+    const offUsers = new Set(off.map(([u]) => u));
+    const outDays = users.filter((u) => !offUsers.has(u)).map((u) => [u, points[u].filter((p) => p.outGap).length])
+      .filter(([, n]) => n);
+    const sw = (u) => `<span class="swatch s${esc(u.replace("user", ""))}"></span>`;
+    note.innerHTML = [
+      ...off.map(([u, why]) => `${sw(u)}<span>${esc(u)}: not monitored (${esc(why)}), no line</span>`),
+      ...outDays.map(([u, n]) => `${sw(u)}<span>${esc(u)}: ${n} ${n === 1 ? "day" : "days"} ${esc(outOfHomeText(key))}, not drawn</span>`),
+    ].map((x) => `<span class="item">${x}</span>`).join("");
+    note.hidden = !note.innerHTML;
     const tick = (v) => (unit === "hours" ? `${v} h` : Number(v).toLocaleString("en-GB"));
     const chart = lineChart(canvas, labels, users, points, { zero, tick, tip: (p) => tooltipLine(p, fmt) });
     trends.charts.push(chart);

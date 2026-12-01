@@ -524,3 +524,25 @@ debounce; source and provenance shown everywhere).
 | Dashboard in headless Chrome (light) | Claude | 12 June and 11 June daily cards ("< 1%" with a sliver bar), the medication trend with "user1: not monitored (irregular routine), no line" |
 | The "likely out · BLE last said away" tile in the browser | Claude | not seen live (both residents asleep at the replay's position); covered by the view tests |
 | Consequence for the trends | Claude, for Alex | meals and medication now draw 8 of 16 days per resident: the days the resident was out most of the day (user1 4, user2 6) are more than 50 % unobserved and become gaps |
+
+## Session 1, continued: 1 Dec 2026, gap reasons and review
+
+### What Alex decided
+- Keep the 50 % gap rule for meals and medication. A gap caused by time out of home must say so:
+  "mostly out of home (meals outside are not observed)", distinct from "not computable" and
+  "mostly unobserved", in the tooltip, the table and the chart note.
+- Mark PR #1 ready for review with a 5-line summary; do not merge.
+
+### What Claude did
+- trends.js: a meals or medication gap whose resident was out of home for more than half the day
+  (`out_of_home_min` > 50 % of the day) reads "mostly out of home (meals / doses outside are not
+  observed)" in the tooltip and the table (with the unobserved share), and the note above the chart
+  counts those days per resident ("user2: 6 days ..."); the chart's screen-reader summary too. The
+  panel legend names the third kind of gap. One line per note entry (the first layout wrapped badly).
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| Trend tables and notes (DOM of the running dashboard) | Claude | meals: user1 5 days, user2 6 days "mostly out of home"; user1's 9 June stays "mostly unobserved (56%)" (out of home less than half the day); medication: user1 "not monitored", user2 6 days mostly out of home |
+| Layout (headless Chrome, light) | Claude | notes one per line with the resident's dashed swatch |
+| Tooltip on hover | — | not hovered (headless); it uses the same reason as the table |
