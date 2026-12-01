@@ -244,14 +244,49 @@ def alert_history(path: Path | str, user: str | None = None, start: str | None =
         rows = conn.execute("SELECT * FROM alerts").fetchall()
     out = []
     for r in rows:
-        a = dict(r)
-        a["reasons"] = json.loads(a["reasons"] or "[]")
-        d = views.local_dt(a["since"] or a["raised_at"]).date().isoformat()
+        a = _alert_entry(r)
+        d = a["date"]
         if (start and d < start) or (end and d > end) or (user and a["user"] != user):
             continue
         owners = [a["user"]] if a["user"] else sorted({u for u, dd in stored if dd == d})
         if not any(stored.get((u, d)) == a["run_id"] for u in owners):
             continue
-        out.append({**a, "date": d, "label": views.alert_label(a), "outcome": views.alert_outcome(a)})
+        out.append(a)
     out.sort(key=lambda a: a["since"] or a["raised_at"], reverse=True)
     return out
+
+
+def _alert_entry(r: sqlite3.Row) -> dict:
+    """A stored alert with its local `date` (of its window or gap start), `label` and `outcome`."""
+    a = dict(r)
+    a["reasons"] = json.loads(a["reasons"] or "[]")
+    a["date"] = views.local_dt(a["since"] or a["raised_at"]).date().isoformat()
+    return {**a, "label": views.alert_label(a), "outcome": views.alert_outcome(a)}
+
+
+def day_alerts(path: Path | str, run_ids, date: str) -> list[dict]:
+    """The alerts of these runs that belong to local date `date` (as in alert_history), oldest
+    raised first: the markers of one day's timeline."""
+    run_ids = [r for r in run_ids if r]
+    if not run_ids:
+        return []
+    with closing(connect(path, readonly=True)) as conn:
+        rows = conn.execute(f"SELECT * FROM alerts WHERE run_id IN ({', '.join('?' * len(run_ids))})",
+                            run_ids).fetchall()
+    out = [a for a in map(_alert_entry, rows) if a["date"] == date]
+    return sorted(out, key=lambda a: a["raised_at"] or "")
+
+
+def ledger_rows(path: Path | str, run_id: int, user: str, start: datetime, end: datetime) -> list[dict]:
+    """Store.ledger on a read-only connection of its own (for the API's threads)."""
+    with closing(connect(path, readonly=True)) as conn:
+        rows = conn.execute("SELECT * FROM ledger WHERE run_id = ? AND user = ? AND minute >= ? AND minute < ? "
+                            "ORDER BY minute", (run_id, user, iso(start), iso(end))).fetchall()
+    return [{**dict(r), "minute": parse_ts(r["minute"])} for r in rows]
+
+
+def latest_run_with(path: Path | str, user: str, start: datetime, end: datetime) -> int | None:
+    """The newest run that recorded a minute of this resident in [start, end), or None."""
+    with closing(connect(path, readonly=True)) as conn:
+        return conn.execute("SELECT MAX(run_id) FROM ledger WHERE user = ? AND minute >= ? AND minute < ?",
+                            (user, iso(start), iso(end))).fetchone()[0]

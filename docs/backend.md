@@ -34,9 +34,38 @@ coverage guard below).
 | `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
 | `GET /api/alerts/history` | every alert of the stored days, newest first, with its local `date`, a `label` ("breakfast not confirmed") and its `outcome` (`?user=`, `?from=`, `?to=`); `GET /api/metrics` days carry their resident's alerts the same way |
 | `GET /api/metrics` | the stored daily care metrics (`?user=`, `?from=`, `?to=` as inclusive local dates `YYYY-MM-DD`; the older `?start=`/`?end=` still work; a malformed date or `from` after `to` is a 400), and `live`: this run's days so far |
+| `GET /api/day` | one local day minute by minute for the timeline (`?date=YYYY-MM-DD`, default the live day): per resident the model's estimate (sure / unsure / no estimate) and where they were (BLE away / likely out / at home / unobserved) as segments, and the alerts that belong to the day. The live day comes from the current run up to now; another day from the run its stored metrics come from (else the newest run that recorded it). A malformed date is a 400 |
 | `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
 | `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_changes` (and `alerts_changes`) so the page refetches the days and the alert history when they change |
+
+## The dashboard
+
+Visual first, text on demand. On top, **Today** (or the day picked): per resident one 24-hour
+timeline in Madrid time (`GET /api/day`, [frontend/timeline.js](../frontend/timeline.js)):
+
+- the **activity** lane colours each minute by the group of the model's estimate (sleep, food,
+  hygiene, housework, medication, leisure, work, out home, other); a minute the model was unsure of
+  shows its best guess, faded; a minute without an estimate (not recorded, house gap, the model's
+  "no data") is grey hatched;
+- the **out of home** lane: BLE away solid, the hall rule's likely out faded, location unobserved
+  hatched, at home empty. It reads the minutes as the daily metric does, so its minutes add up to
+  "Time out of home";
+- the day's **alerts** as markers at the time they were raised; a click shows the alert and outlines
+  its window on the lane. An evening dose judged after midnight sits at the right edge, marked +1 d;
+- a **now** line on the live day; nothing is drawn after it. When the current run started that day
+  (a seek, a restart), the part before it says so;
+- hovering names the minute: activity, the model's confidence, and where the resident was.
+
+Next to it the **active alerts** as large chips (a click opens the same details), and the routine
+windows being watched. One day picker drives the timeline and the daily care panel; "Today" follows
+the live day until another day is picked.
+
+Everything else is in collapsed sections below, in this order, each with a one-line summary in its
+header: Now (the resident tiles), Daily care, Trends, Data quality, Alert history, Validation. The
+explanations sit inside those sections or in tooltips. Activity colours are the eight categorical
+slots of the dataviz reference palette, one per group in a fixed order; "other" is a neutral grey,
+so no ninth hue is generated.
 
 ## What the twin knows
 
@@ -132,8 +161,8 @@ A routine alert that is not confirmed later expires when the routine's next wind
 about 24 s of real time after it was raised, so the live "No active alerts" is almost always what a
 carer sees after a prefill. For preparing a visit the dashboard keeps the history:
 
-- **Alert history** (in the Alerts panel, `#history` opens it): every alert of the stored days from
-  the `alerts` table, newest first: the day (a link to that day's card), the resident (or "the
+- **Alert history** (its own collapsed section, `#history` opens it): every alert of the stored days from
+  the `alerts` table, newest first: the day (a link that opens that day on the timeline), the resident (or "the
   home" for a data alert), what was not confirmed, the confidence with its reasons, and the
   outcome: *still open*, *seen later at …*, *ended: …* (a gap's data came back), *expired: not seen
   later*, *closed by a jump (seek or loop)*, *closed: run ended*. Filterable by resident.

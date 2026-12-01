@@ -161,6 +161,9 @@ function renderValidation(force) {
   valid.charts.forEach((c) => c.destroy());
   valid.charts = [];
   const days = b.days.filter((d) => d.accuracy.labelled_minutes > 0);
+  const top = weighted(days, "top_right", "estimated_minutes");
+  $("val-sum").textContent = top == null ? "no labelled day yet · evaluation only"
+    : `${pctText(top).replace("%", " %")} best guess right · evaluation only`;
   if (!days.length) {
     box.innerHTML = `<p class="small muted">No stored day with labels yet. The labels arrive with the replay (true_activity); <code>docker compose run --rm prefill</code> records all days.</p>`;
     return;

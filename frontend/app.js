@@ -1,6 +1,10 @@
 // The dashboard: one WebSocket to the backend (/ws), which pushes the twin's state whenever it
 // changes. Times arrive in UTC and are shown in Europe/Madrid. No build step; the only library is
 // Chart.js for the trends (vendor/, used by trends.js).
+//
+// Visual first: the day's timeline and the active alerts on top (timeline.js); everything else in
+// collapsed sections below, each with a one-line summary in its header. One day picker drives the
+// timeline and the daily care panel.
 "use strict";
 
 const TZ = "Europe/Madrid";
@@ -94,7 +98,12 @@ function renderHealth(h, residents) {
     return `<span><strong>${esc(r.user)}</strong> ${prov(o.state)} ${esc(o.why)}</span>`;
   }).join("");
 
-  $("sensors-summary").textContent = `Sensors (${h.sensors.length}, ${h.stale_sensors.length} stale)`;
+  $("dq-sum").innerHTML = h.causes.length
+    ? h.causes.map((c) => status(c.kind === "house_gap" ? "critical" : "serious",
+      `${c.kind === "house_gap" ? "house gap" : "ambient outage"} since ${clockTime(c.start)}`)).join(" ")
+    : h.stale_sensors.length
+      ? status("warning", `${h.stale_sensors.length} of ${h.sensors.length} sensors stale: ${h.stale_sensors.join(", ")}`)
+      : status("good", `all ${h.sensors.length} sensors ok`);
   $("sensors").innerHTML = h.sensors.map((s) => {
     const entries = Object.entries(s.values);
     const known = entries.filter(([, v]) => v.provenance !== "unknown");
@@ -118,32 +127,35 @@ function fmtValue(type, v) {
 
 const SEV = { critical: ["✕", "critical"], serious: ["!", "serious"], warning: ["▲", "check"] };
 
-function alertCard(a) {
+// an active alert as a large chip next to the timeline; a click opens its details
+function alertChip(a) {
   const [icon, word] = SEV[a.severity] || ["•", a.severity];
-  const conf = a.confidence === "low"
-    ? `<span class="conf-badge low" title="${esc(a.reasons.join("; "))}">low confidence</span>`
-    : `<span class="conf-badge">normal confidence</span>`;
-  return `<article class="alert ${esc(a.severity)}${a.level === "notice" ? " notice" : ""}">
-    <span class="sev ${esc(a.severity)}"><i class="icon" aria-hidden="true">${icon}</i>${esc(a.level === "notice" ? "notice" : word)}</span>
-    <span class="title">${esc(a.title)}</span>
-    <span class="when">raised ${time(a.raised_at)}</span>
-    <div class="text">${esc(a.text)}</div>
-    <div class="meta">${conf}${a.reasons.length ? ` · ${esc(a.reasons.join("; "))}` : ""}</div>
-  </article>`;
+  return `<button type="button" class="chip-alert ${esc(a.severity)}${a.level === "notice" ? " notice" : ""}${
+    a.id === tl.selected ? " on" : ""}" data-alert="${esc(a.id)}">
+    <span class="sev ${esc(a.severity)}"><i class="icon" aria-hidden="true">${icon}</i><span class="vh">${esc(word)}</span></span>
+    <span class="ca-main"><span class="ca-title">${esc(a.user ? `${a.user} · ` : "")}${esc(a.label || a.title)}</span>
+    <span class="ca-sub">${a.level === "notice" ? "notice · " : ""}raised ${time(a.raised_at)}${
+      a.confidence === "low" ? ` · <span class="conf-badge low">low confidence</span>` : ""}</span></span></button>`;
 }
 
 function renderAlerts(s, recent) {
-  $("alerts").innerHTML = s.alerts.length ? s.alerts.map(alertCard).join("")
-    : `<p class="ok-line">${status("good", "No active alerts")}</p>`;
+  tl.active = s.alerts;
+  $("alerts").innerHTML = s.alerts.length ? s.alerts.map(alertChip).join("")
+    : `<p class="chip-ok">${status("good", "No active alerts")}</p>`;
   const open = (s.watching || []).filter((o) => o.status === "open");
-  $("watching").textContent = open.length
-    ? "Watching: " + open.map((o) => `${o.user} ${o.activity.toLowerCase()} ${clockTime(o.start)}–${clockTime(o.end)} (${o.seen}/${o.seen_min} min seen, until ${clockTime(o.deadline)})`).join(" · ")
+  $("watching").innerHTML = open.length
+    ? `<span class="muted">Watching</span><ul>${open.map((o) => `<li title="${o.seen} of ${o.seen_min} min seen so far">${
+      esc(o.user)} · ${esc(o.activity.toLowerCase())} ${clockTime(o.start)}–${clockTime(o.end)}, until ${clockTime(o.deadline)}</li>`).join("")}</ul>`
     : "";
   recent = recent || [];
   $("recent-summary").textContent = `Recently resolved (${recent.length})`;
-  $("recent").innerHTML = recent.map((a) => `<li><strong>${esc(a.title)}</strong> · ${esc(a.resolution || a.status)}
-    · ${time(a.resolved_at)}</li>`).join("");
+  $("recent").innerHTML = recent.length ? recent.map((a) => `<li><strong>${esc(a.label || a.title)}</strong> · ${esc(a.resolution || a.status)}
+    · ${time(a.resolved_at)}</li>`).join("") : `<li class="muted">none since the backend started</li>`;
 }
+$("alerts").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-alert]");
+  if (c) showAlert(c.dataset.alert);
+});
 
 // ---- the alert history (GET /api/alerts/history; refetched when the WebSocket says alerts changed) ----
 
@@ -164,7 +176,9 @@ function renderHistory() {
   sel.innerHTML = `<option value="">all</option>` + users.map((u) => `<option value="${esc(u)}"${u === want ? " selected" : ""}>${
     esc(u === HOME ? "the home (data)" : u)}</option>`).join("");
   const shown = alertHistory.alerts.filter((a) => !sel.value || (a.user || HOME) === sel.value);
-  $("history-summary").textContent = `Alert history (${alertHistory.alerts.length} on the stored days)`;
+  const open = alertHistory.alerts.filter((a) => a.status === "active").length;
+  $("history-sum").textContent = `${alertHistory.alerts.length} ${alertHistory.alerts.length === 1 ? "alert" : "alerts"} on the stored days${
+    open ? ` · ${open} still open` : ""}`;
   if (!shown.length) {
     $("history").innerHTML = `<p class="small muted">${alertHistory.alerts.length ? "No alert for this resident." :
       "No alert on the stored days."}</p>`;
@@ -203,16 +217,17 @@ $("history").addEventListener("click", (e) => {
   const day = e.target.closest("a[data-day]");
   if (!day) return;
   e.preventDefault();
-  daily.selected = day.dataset.day;
-  renderDaily();
-  $("daily-h").scrollIntoView({ behavior: "smooth" });
+  selectDay(day.dataset.day, true);
+  $("today-h").scrollIntoView({ behavior: "smooth" });
 });
 
 // ---- daily care metrics (GET /api/metrics; refetched when the WebSocket says a stored day changed) ----
 
 // #day=YYYY-MM-DD in the address opens Daily care on that day (a link for a demo or a review)
-const daily = { days: [], live: [], selected: (location.hash.match(/day=(\d{4}-\d{2}-\d{2})/) || [])[1] || null,
-  version: -1, timer: null };
+const hashDay = (location.hash.match(/day=(\d{4}-\d{2}-\d{2})/) || [])[1] || null;
+// selected: the picked day; picked: the user chose it (else it follows the live day); liveDate: the
+// local date of the simulated now
+const daily = { days: [], live: [], selected: hashDay, picked: !!hashDay, liveDate: null, version: -1, timer: null };
 const fmtDate = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 const dateLabel = (d) => fmtDate.format(new Date(`${d}T00:00:00Z`));
 const METRICS = [
@@ -300,27 +315,75 @@ function dailyCard(user, row, live) {
   </article>`;
 }
 
-function renderDaily() {
-  const dates = [...new Set(daily.days.map((d) => d.date))].sort();
-  if (!dates.length) {
-    $("daily").innerHTML = `<p class="small muted">No day recorded yet. Days appear as the replay plays; <code>docker compose run --rm prefill</code> records all of them.</p>`;
-    $("day-select").innerHTML = "";
-    return;
-  }
-  if (!daily.selected || !dates.includes(daily.selected)) {
-    const full = dates.filter((d) => daily.days.some((r) => r.date === d && r.coverage >= 0.9));
-    daily.selected = (full.length ? full : dates).at(-1);
-  }
+// the days to pick from: every stored day and the live one
+function pickableDates() {
+  const ds = new Set(daily.days.map((d) => d.date));
+  if (daily.liveDate) ds.add(daily.liveDate);
+  return [...ds].sort();
+}
+
+// pick a day for the timeline and the daily panel; picked = by the user (it stops following the live day)
+function selectDay(d, picked) {
+  if (picked !== undefined) daily.picked = picked && d !== daily.liveDate;
+  const changed = d !== daily.selected;
+  daily.selected = d;
+  renderDaily();
+  if (changed) { tl.selected = null; $("alert-detail").hidden = true; }
+  loadDay(d, changed);
+}
+
+function renderPicker(dates) {
   $("day-select").innerHTML = dates.map((d) => {
-    const cov = Math.min(...daily.days.filter((r) => r.date === d).map((r) => r.coverage));
-    return `<option value="${d}"${d === daily.selected ? " selected" : ""}>${dateLabel(d)}${cov < 0.9 ? ` (${Math.round(cov * 100)}%)` : ""}</option>`;
+    const rows = daily.days.filter((r) => r.date === d);
+    const cov = rows.length ? Math.min(...rows.map((r) => r.coverage)) : null;
+    const tag = d === daily.liveDate ? " (today)" : cov != null && cov < 0.9 ? ` (${Math.round(cov * 100)}%)` : "";
+    return `<option value="${d}"${d === daily.selected ? " selected" : ""}>${dateLabel(d)}${tag}</option>`;
   }).join("");
   const i = dates.indexOf(daily.selected);
   $("day-prev").disabled = i <= 0;
   $("day-next").disabled = i >= dates.length - 1;
+  const isLive = daily.selected && daily.selected === daily.liveDate;
+  $("day-live").disabled = !daily.liveDate || isLive;
+  $("today-word").textContent = isLive ? "Today" : "Day";
+  $("today-date").textContent = daily.selected ? dateLabel(daily.selected) : "";
+}
+
+// "user1: 7 h 12 min sleep, 2 meals · user2: …": the daily panel's header line
+function dailySummary(users) {
+  const parts = users.map((u) => {
+    const row = daily.days.find((r) => r.user === u && r.date === daily.selected);
+    if (!row) return `${u}: nothing recorded`;
+    const m = row.metrics;
+    const sleep = m.sleep && m.sleep.value != null ? `${metricValue("sleep", m.sleep).main} sleep` : "sleep not computable";
+    const meals = m.meals ? (m.meals.headline || "meals not computable") : null;
+    const n = (row.alerts || []).length;
+    return `${u}: ${[sleep, meals, n ? `${n} ${n === 1 ? "alert" : "alerts"}` : null].filter(Boolean).join(", ")}`;
+  });
+  return `${dateLabel(daily.selected)} · ${parts.join(" · ")}`;
+}
+
+function renderDaily() {
+  const dates = pickableDates();
+  if (!dates.length) {
+    $("daily").innerHTML = `<p class="small muted">No day recorded yet. Days appear as the replay plays; <code>docker compose run --rm prefill</code> records all of them.</p>`;
+    $("day-select").innerHTML = "";
+    $("daily-sum").textContent = "no day recorded yet";
+    return;
+  }
+  if (!daily.selected || !dates.includes(daily.selected)) {
+    const full = daily.days.filter((r) => r.coverage >= 0.9).map((r) => r.date);
+    daily.selected = daily.liveDate || (full.length ? full : dates).at(-1);
+    loadDay(daily.selected, true);
+  }
+  renderPicker(dates);
   const users = [...new Set(daily.days.map((r) => r.user))].sort();
   $("daily").innerHTML = users.map((u) => dailyCard(u, daily.days.find((r) => r.user === u && r.date === daily.selected),
     daily.live.find((r) => r.user === u && r.date === daily.selected))).join("");
+  $("daily-sum").textContent = dailySummary(users);
+  const stored = [...new Set(daily.days.map((d) => d.date))].sort();
+  $("trends-sum").textContent = stored.length
+    ? `${stored.length} stored ${stored.length === 1 ? "day" : "days"}, ${dateLabel(stored[0])} – ${dateLabel(stored.at(-1))}`
+    : "no day stored yet";
 }
 
 function loadDaily() {
@@ -339,13 +402,31 @@ function metricsChanged(version) {
 }
 
 function stepDay(delta) {
-  const dates = [...new Set(daily.days.map((d) => d.date))].sort();
+  const dates = pickableDates();
   const i = dates.indexOf(daily.selected) + delta;
-  if (i >= 0 && i < dates.length) { daily.selected = dates[i]; renderDaily(); }
+  if (i >= 0 && i < dates.length) selectDay(dates[i], true);
 }
 $("day-prev").addEventListener("click", () => stepDay(-1));
 $("day-next").addEventListener("click", () => stepDay(1));
-$("day-select").addEventListener("change", (e) => { daily.selected = e.target.value; renderDaily(); });
+$("day-select").addEventListener("change", (e) => selectDay(e.target.value, true));
+$("day-live").addEventListener("click", () => selectDay(daily.liveDate, false));
+
+// the live day moved on (or became known): follow it unless the user picked another day
+function liveDateIs(d) {
+  if (!d || d === daily.liveDate) return;
+  daily.liveDate = d;
+  if (!daily.picked) selectDay(d);
+  else renderPicker(pickableDates());
+}
+
+// "user1 watch tv · living room; user2 likely out": the Now panel's header line
+function nowSummary(residents) {
+  return residents.map((r) => {
+    const e = r.estimate;
+    const act = e && e.provenance === "estimated" ? e.activity.toLowerCase() : "activity not sure";
+    return `${r.user}: ${act} · ${r.location_label.split(" · ")[0]}`;
+  }).join("   ");
+}
 
 function render(s, recent) {
   $("sim-time").textContent = s.now ? time(s.now) : "waiting for the replay";
@@ -355,7 +436,10 @@ function render(s, recent) {
     : "–";
   renderAlerts(s, recent);
   $("residents").innerHTML = s.residents.map(residentTile).join("");
+  $("now-sum").textContent = s.residents.length ? nowSummary(s.residents) : "waiting for the replay";
   renderHealth(s.health, s.residents);
+  if (s.now) liveDateIs(localDate(s.now));
+  timelineTick(s);
 }
 
 function connect() {
@@ -375,6 +459,7 @@ function connect() {
   };
 }
 
+if (hashDay) loadDay(hashDay, true);
 fetch("/api/state").then((r) => r.json()).then((s) => render(s, [])).catch(() => {});
 loadDaily();
 loadHistory();

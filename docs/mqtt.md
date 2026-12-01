@@ -132,8 +132,12 @@ stale). Every value with a source carries its `provenance`: `observed`, `estimat
  "text": "user1: the model showed eating for 0 of the 5 minutes needed in the usual window 14:56-15:27 (checked until 16:27).",
  "confidence": "normal", "reasons": [], "user": "user1", "sensor": null, "activity": "EAT",
  "since": "2022-06-11T12:56:00.000000Z", "deadline": "2022-06-11T14:27:30.000000Z", "raised_at": "...",
- "status": "active", "resolved_at": null, "resolution": null}
+ "status": "active", "resolved_at": null, "resolution": null, "label": "lunch not confirmed"}
 ```
+
+`label` is the carer's short name for the alert: the routine named by its window's local start
+("breakfast", "lunch", "dinner"; "morning", "afternoon", "evening dose") + "not confirmed", or the
+title of a data alert.
 
 | `kind` | When | `severity` |
 |---|---|---|

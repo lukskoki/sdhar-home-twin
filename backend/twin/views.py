@@ -143,10 +143,13 @@ def health(h: Home) -> dict:
 
 
 def alert(a: Alert) -> dict:
-    return {"id": a.id, "kind": a.kind, "level": a.level, "severity": a.severity, "title": a.title, "text": a.text,
+    """An alert as the API, the WebSocket and home/twin/alerts carry it; `label` is the carer's short
+    name for it ("breakfast not confirmed", alert_label)."""
+    d = {"id": a.id, "kind": a.kind, "level": a.level, "severity": a.severity, "title": a.title, "text": a.text,
             "confidence": a.confidence, "reasons": list(a.reasons), "user": a.user, "sensor": a.sensor,
             "activity": a.activity, "since": iso(a.since), "deadline": iso(a.deadline), "raised_at": iso(a.raised_at),
             "status": a.status, "resolved_at": iso(a.resolved_at), "resolution": a.resolution, "run_id": a.run_id}
+    return {**d, "label": alert_label(d)}
 
 
 # ---- the alert history (store.alert_history) in the carer's words ----
