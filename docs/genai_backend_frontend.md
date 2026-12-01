@@ -484,3 +484,43 @@ debounce; source and provenance shown everywhere).
 | `make eval-test` (days 48-62, rules afde6e4ed388, once) | Claude | ran once; recorded in backend/reports/test_runs.json. The test days were not prepared locally, so the replay's own cleaned days (its volume, made by the same common.data) were copied to data/clean/ (git-ignored). The report opens with the note that days 48-52 were looked at during S2 and gives days 53-62 separately. 74 windows: 44 confirmed (3 not in the labels), 21 suppressed (likely out), 9 raised (all low confidence): 7 correct alerts, 2 false alerts (user2's evening dose on 13 and 22 June, both a 1-minute labelled dose the model was unsure about), 1 miss at home (user2's breakfast on 9 June confirmed without a labelled meal). Days 53-62 alone: 49 windows, 8 raised, 7 correct, 1 false, 0 misses. Location offline equals the live panel (92.3 % / 92.7 % for the twin's time out) |
 | The test results | Alex | to review |
 
+
+## Session 1, continued: 1 Dec 2026, dashboard walkthrough fixes
+
+### What Alex found (browser walkthrough)
+1. Meals on 12 June showed "0, 0 % unobserved" as a solid trend point although user1 was out of home
+   all 1,440 minutes (user2 similar). Meals and medication cannot be observed outside the home.
+2. "likely out · last seen away" was explained as "the hall rule estimates they went out", but BLE
+   had reported away and then gone silent.
+3. Unobserved shares between 0 and 1 % read "0 %" next to "part of the day was unobserved".
+4. The medication trend drew 0 for a resident without a monitored routine.
+5. `/api/metrics` ignored `from`/`to`.
+
+### What Claude did
+- `metrics.episodes()`: for meals and medication a minute out of home (BLE away or likely out) is
+  unobserved, as the alerts already say "not evaluable: out of home". A day spent out is "not
+  computable: out of home all day"; a partly out day says "out of home or unobserved";
+  `out_of_home_min` per metric. The validation's labels side counts every minute
+  (`out_unobserved=False`). Tests: a day fully out (BLE away and likely out) is not computable for
+  both, a meal while away is not counted, the labels side still counts it.
+- `views.likely_out_words()`: "likely out · last seen hallway" (the hall rule estimates they went out)
+  and "likely out · BLE last said away" (no BLE fix since BLE reported them away: likely still out),
+  each with its own explanation; view tests updated.
+- `metrics.share()` never rounds a share above 0 to 0; the dashboard shows "< 1%" and "> 99%"
+  (`shareText` in app.js, used by the daily panel and the trends).
+- Trends: no medication line for a resident whose dose routine is not monitored; a dashed swatch
+  above the chart says "user1: not monitored (irregular routine), no line"; the table keeps the counts.
+- `/api/metrics?from=&to=` (inclusive local dates; `start`/`end` still accepted); a malformed date,
+  both names for one bound or from after to is a 400. Test added; the e2e check uses from/to.
+- test_performance skips when its day is not in data/clean (only the replay's days 48-62 are there
+  since the test-day evaluation).
+- Rules version unchanged: metrics.py, views.py and api.py are not in its hash; no alert report re-run.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 168 passed, 1 skipped |
+| Prefill days 48-62 re-run (377 s, 32 resident-days) | Claude | 12 June: user1 meals and medication "not computable: out of home all day" (100 % unobserved); user2 "no meal seen", 97 % unobserved, a gap in the trend. `/api/metrics?from=2022-06-12&to=2022-06-12` returns that day only; `?from=x` is a 400 |
+| Dashboard in headless Chrome (light) | Claude | 12 June and 11 June daily cards ("< 1%" with a sliver bar), the medication trend with "user1: not monitored (irregular routine), no line" |
+| The "likely out · BLE last said away" tile in the browser | Claude | not seen live (both residents asleep at the replay's position); covered by the view tests |
+| Consequence for the trends | Claude, for Alex | meals and medication now draw 8 of 16 days per resident: the days the resident was out most of the day (user1 4, user2 6) are more than 50 % unobserved and become gaps |

@@ -152,6 +152,10 @@ table.metrics .sub { display: block; font-weight: 400; font-size: 12px; color: v
 .trend figcaption .t { font-weight: 600; font-size: 14px; }
 .trend figcaption .u { font-size: 12px; color: var(--text-secondary); }
 .trend .canvas-wrap { position: relative; height: 170px; }
+.trend-note { margin: 0 0 4px; font-size: 12px; color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.trend-note .swatch { width: 16px; height: 0; border-top: 2px dashed; }
+.trend-note .swatch.s1 { color: var(--series-1); }
+.trend-note .swatch.s2 { color: var(--series-2); }
 .trend details { margin-top: 4px; font-size: 12px; }
 .trend summary { cursor: pointer; color: var(--text-secondary); }
 table.trend-table { border-collapse: collapse; width: 100%; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }

@@ -112,7 +112,7 @@ def main(argv=None) -> int:
         check(run and parse_ts(state["now"]) >= until - timedelta(minutes=5)
               and {r["user"] for r in state["residents"]} == {"user1", "user2"},
               f"/api/state: run {run}, clock {state.get('now')}, both residents")
-        m = get(url, "/api/metrics", start=local_date, end=local_date)
+        m = get(url, "/api/metrics", **{"from": local_date, "to": local_date})
         live = {r["user"]: r for r in m["live"] if r["date"] == local_date and r["run_id"] == run}
         check(set(live) == {"user1", "user2"} and all(r["coverage"] >= 0.9 and METRICS <= set(r["metrics"])
                                                       for r in live.values()),

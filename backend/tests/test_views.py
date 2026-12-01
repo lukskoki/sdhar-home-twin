@@ -23,13 +23,17 @@ def test_hall_rule_is_estimated_likely_out_never_away(empty):
     assert r["location"]["value"] == "likely_out" and r["location"]["provenance"] == "estimated"
     assert r["location_label"] == "likely out · last seen hallway"
     assert "away" not in r["location_label"]
+    assert r["observability"]["why"] == "no BLE fix since the hallway: the hall rule estimates they went out"
 
 
 def test_after_ble_away_then_silence_it_is_still_only_likely_out(empty):
     s, _ = run(empty, [clock(at(0)), ble(at(1), "user1", "away"), clock(at(30))])
     r = user1(s)
     assert (r["location"]["value"], r["location"]["provenance"]) == ("likely_out", "estimated")
-    assert r["location_label"] == "likely out · last seen away"
+    assert r["location_label"] == "likely out · BLE last said away"
+    # its own explanation: BLE reported away and then went silent, not "the hall rule estimates they went out"
+    assert r["observability"]["why"] == "no BLE fix since BLE reported them away: likely still out"
+    assert "hall rule" not in r["observability"]["why"]
 
 
 def test_a_room_says_ble_and_unknown_says_why(empty):

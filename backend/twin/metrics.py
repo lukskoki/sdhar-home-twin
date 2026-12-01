@@ -14,7 +14,7 @@ Every metric is {value | None, unit, source, provenance, unobserved_share, note,
                     partly unobserved span is "at least", and a span with nothing observed is None.
 
 Sources (D7): sleep, meals and doses from the model (status ok only, never `model_activity` under
-UNKNOWN); time out of home from BLE (away = observed, the hall rule's likely out = estimated), with
+UNKNOWN; meals and doses at home only: a minute out of home is unobserved for them); time out of home from BLE (away = observed, the hall rule's likely out = estimated), with
 the model's OUT HOME as a cross-check; night bathroom visits from the debounced BLE room inside the
 model's sleep span; steps and heart rate from the wristband. There is no "active minutes" metric:
 the band sends a step count only now and then (median about 17 steps per reading), so steps per
@@ -127,7 +127,10 @@ def whereabouts(row: dict | None) -> str:
 
 
 def share(n: int, total: int) -> float:
-    return round(n / total, 3) if total else 1.0
+    """n / total to 3 decimals; a share above 0 never rounds to 0 (the dashboard shows it as "< 1 %")."""
+    if not total:
+        return 1.0
+    return max(round(n / total, 3), 0.001) if n else 0.0
 
 
 def metric(value, unit: str, source: str, provenance: str, unobserved: int, total: int, note: str | None = None,
@@ -246,13 +249,29 @@ def sleep(rows: dict, d: date, rules: MetricRules) -> tuple[dict, tuple | None]:
                   onset=hhmm(onset), wake=hhmm(wake), onset_ts=iso(onset), wake_ts=iso(wake)), (onset, wake)
 
 
+OUT = ("out_observed", "out_estimated")
+
+
 def episodes(rows: dict, day: list[datetime], activity: str, merge_gap: int, min_len: int, unit: str,
-             src: str) -> dict:
-    act = {m: ml_activity(rows.get(m)) for m in day}
+             src: str, out_unobserved: bool = True) -> dict:
+    """A count of the model's episodes of `activity` over the day. Meals and medication happen at
+    home: the home's sensors cannot see them while the resident is out, so with out_unobserved a
+    minute out of home (BLE away or the hall rule's likely out) is unobserved, as the alerts treat
+    it ("not evaluable: out of home"). A day spent out is then not computable, never 0. The labels'
+    side of the validation counts every minute (out_unobserved=False): the labels see everywhere."""
+    out_min = sum(whereabouts(rows.get(m)) in OUT for m in day) if out_unobserved else 0
+    act = {m: None if out_unobserved and whereabouts(rows.get(m)) in OUT else ml_activity(rows.get(m))
+           for m in day}
     rs = runs(day, lambda m: act[m] == activity, lambda m: act[m] not in (None, activity), merge_gap, min_len)
     unobs = sum(a is None for a in act.values())
-    out = metric(len(rs), unit, src, ESTIMATED, unobs, len(day), count_note(len(rs), unobs),
-                 times=[hhmm(a) for a, _, _ in rs], minutes=[n for _, _, n in rs])
+    note = count_note(len(rs), unobs)
+    if note and out_min:
+        note = note.replace("was unobserved", "was out of home or unobserved")
+    out = metric(len(rs), unit, src, ESTIMATED, unobs, len(day), note,
+                 times=[hhmm(a) for a, _, _ in rs], minutes=[n for _, _, n in rs], out_of_home_min=out_min)
+    if out["value"] is None and out_min:
+        out["note"] = ("not computable: out of home all day" if out_min == len(day)
+                       else "not computable: out of home or unobserved all day")
     out["headline"] = count_headline(out["value"], unit)
     return out
 
@@ -394,11 +413,13 @@ def with_monitoring(m: dict, mon: dict) -> dict:
 
 
 def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), rules: MetricRules = MetricRules(),
-          run_start: datetime | None = None, lookback: timedelta | None = None, routines=()) -> dict:
+          run_start: datetime | None = None, lookback: timedelta | None = None, routines=(),
+          out_unobserved: bool = True) -> dict:
     """One resident's metrics for local date d, from ledger rows of one run covering rows_span(d)
     (rows outside it are ignored). Each row: minute (datetime, UTC), the ledger's columns. With the
     run's start and the model's lookback, the row also says how many minutes fell in the model's
-    short history (short_history_minutes; None without them)."""
+    short history (short_history_minutes; None without them). out_unobserved=False only for a
+    ledger whose activities are the labels (validation): see episodes()."""
     lo, hi = rows_span(d, rules)
     rows = {r["minute"]: r for r in ledger if r.get("user", user) == user and lo <= r["minute"] < hi}
     d0, d1 = day_span(d)
@@ -406,11 +427,11 @@ def daily(user: str, d: date, ledger: list[dict], occurrences: list[dict] = (), 
     recorded = sum(m in rows for m in day)
     sleep_m, sleep_span = sleep(rows, d, rules)
     meals = episodes(rows, day, "EAT", rules.meal_merge_gap_min, rules.meal_min_minutes, "meals",
-                     "activity model (EAT, status ok)")
+                     "activity model (EAT, status ok), at home", out_unobserved)
     meals["routines"] = routine_outcomes(list(occurrences), "EAT")
     meals = with_monitoring(meals, monitoring(routines, user, "EAT", rules))
     meds = episodes(rows, day, "TAKE MEDS", rules.meds_merge_gap_min, rules.meds_min_minutes, "doses",
-                    "activity model (TAKE MEDS, status ok)")
+                    "activity model (TAKE MEDS, status ok), at home", out_unobserved)
     meds["routines"] = routine_outcomes(list(occurrences), "TAKE MEDS")
     meds = with_monitoring(meds, monitoring(routines, user, "TAKE MEDS", rules))
     short = short_history(rows, d, rules, run_start, lookback)

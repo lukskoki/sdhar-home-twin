@@ -118,7 +118,7 @@ stale). Every value with a source carries its `provenance`: `observed`, `estimat
 | Field | Meaning |
 |---|---|
 | `location.value` | a room or `away` (provenance `observed`: what BLE reports); `likely_out` (`estimated`: no BLE fix since the resident was last seen in the hallway or away, the hall rule); `null` (`unknown`) |
-| `location_label` | the same in words: `"away · BLE"`, `"likely out · last seen hallway"`, `"unknown · last seen bedroom"`. BLE's own "away" and the hall rule's inference never share a word |
+| `location_label` | the same in words: `"away · BLE"`, `"likely out · last seen hallway"` (the hall rule), `"likely out · BLE last said away"` (silent after BLE said away), `"unknown · last seen bedroom"`. BLE's own "away" and the hall rule's inference never share a word |
 | `detection` | `detected`, `not_detected` (no BLE row for 1000 s) or `never_seen` (no BLE row since the run started) |
 | `not_detected.reading` | `likely_out`, `last_seen_inside` or `ble_lost` (inside for longer than the resident's longest training sleep) |
 | `estimate` | the model's newest estimate, `provenance` `estimated` when its status is ok, else `unknown` with the `reason`; never `observed` |

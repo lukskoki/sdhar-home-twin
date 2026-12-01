@@ -32,7 +32,7 @@ coverage guard below).
 | `GET /api/status` | messages read, bad messages, labels seen, broker connection, the database |
 | `GET /api/limits` | every limit the rules use, and where it comes from |
 | `GET /api/alerts` | the active alerts and the recently resolved ones; `?status=resolved` (or `active`, `expired`, `closed`) for the stored history |
-| `GET /api/metrics` | the stored daily care metrics (`?user=`, `?start=`, `?end=` as `YYYY-MM-DD`), and `live`: this run's days so far |
+| `GET /api/metrics` | the stored daily care metrics (`?user=`, `?from=`, `?to=` as inclusive local dates `YYYY-MM-DD`; the older `?start=`/`?end=` still work; a malformed date or `from` after `to` is a 400), and `live`: this run's days so far |
 | `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
 | `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_version` so the page refetches the days when one changes |
@@ -46,7 +46,7 @@ twin can't vouch for it; the last observed value is kept for display only).
 | Part | What | Rule |
 | --- | --- | --- |
 | resident room | the BLE room, `away` included (observed: "away · BLE") | a BLE row sets it |
-| not detected | no BLE row for 1000 s (learned on days 1-40) | the hall rule: after the hallway or `away` → *likely out* (location `likely_out`, estimated: "likely out · last seen hallway"; never "away"); else *last seen inside* (unknown), which becomes *BLE lost* after the resident's longest training sleep |
+| not detected | no BLE row for 1000 s (learned on days 1-40) | the hall rule: after the hallway or `away` → *likely out* (location `likely_out`, estimated; never "away"). Each case has its own words: after the hallway "likely out · last seen hallway" (*the hall rule estimates they went out*), after BLE's own away "likely out · BLE last said away" (*no BLE fix since BLE reported them away: likely still out*); else *last seen inside* (unknown), which becomes *BLE lost* after the resident's longest training sleep |
 | activity | the model's estimate per minute, stored as estimated (status ok) or unknown | never observed; a retained estimate from before the run, or one older than the current one, does not replace it |
 | sensors | last value (door, motion and vibration as their state text), last seen | stale when silent for its limit |
 | house gap | nothing from any source for 30 min (the model's "no data") | estimates become unknown, sensor values unknown |
@@ -214,17 +214,27 @@ date, so "Tuesday's sleep" is the night from Monday evening to Tuesday morning.
 **Every metric** is `{value, unit, source, provenance, unobserved_share, note}`. The unobserved share
 is the part of the metric's span the twin could not observe *for that source*, unrecorded minutes
 included. Missing data is never counted as 0. A count over a partly unobserved span says "at least".
-A span with nothing observed gives `null` ("not computable").
+A span with nothing observed gives `null` ("not computable"). A share above 0 is stored as at least
+0.001 and shown as "< 1%", never "0%" next to "part of the day was unobserved" (and a share
+below 1 as "> 99%").
 
 | Metric | Source (D7) | Provenance | Value | Unobserved minute = |
 |---|---|---|---|---|
 | Sleep (night) | the model, SLEEP with status ok | estimated | SLEEP minutes from onset to final wake-up, in hours | no sure estimate (low confidence, no data, not recorded) |
 | Night bathroom visits | BLE, debounced room, inside the model's sleep span | observed | entries into the bathroom after onset and before wake-up | BLE can't place them (unknown, last seen inside, house gap), not recorded |
-| Meals | the model, EAT | estimated | episodes of at least 5 EAT minutes (merged across up to 15 min of something else), with times | no sure estimate |
-| Medication | the model, TAKE MEDS | estimated | episodes of at least 1 minute (merged across 5 min), with times, plus the alerts' judgement of the usual window | no sure estimate |
+| Meals | the model, EAT, at home | estimated | episodes of at least 5 EAT minutes (merged across up to 15 min of something else), with times | no sure estimate, or out of home (BLE away or likely out) |
+| Medication | the model, TAKE MEDS, at home | estimated | episodes of at least 1 minute (merged across 5 min), with times, plus the alerts' judgement of the usual window | no sure estimate, or out of home (BLE away or likely out) |
 | Time out of home | BLE `away` + the hall rule's `likely out` | observed, estimated, or mixed (both parts given) | minutes out; the model's OUT HOME minutes alongside as a cross-check, never the source | house gap, unknown, last seen inside, BLE lost, not recorded |
 | Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | as for heart rate. A day with no reading above 0 is "not computable" |
 | Heart rate | the wristband | observed | mean, min and max of the minute means | band silent while not known to be out. Minutes out of home without band data are left out of the span (noted) |
+
+**Meals and medication are only observable at home.** The home's sensors and the model cannot see a
+meal or a dose taken outside, so for these two a minute out of home (BLE `away` or the hall rule's
+`likely out`) is unobserved, as the alerts already treat it ("not evaluable: out of home"). A day
+spent out is "not computable: out of home all day", not 0 meals (user1, 12 June: out all 1,440
+minutes, shown before this fix as a solid "0 meals, 0 % unobserved"). A partly out day says "part of
+the day was out of home or unobserved"; `out_of_home_min` gives the minutes. The labels' side of the
+validation counts every minute: the labels see everywhere.
 
 **Counts never read "0" or "at least 0".** Meals, doses and night bathroom visits carry a
 `headline` the panel shows as it is: "2 meals", "1 dose", and for zero "no meal seen" / "no dose
@@ -308,6 +318,7 @@ own chart and unit, never a second axis.
 |---|---|
 | filled point | a well-observed day: the run recorded at least 90 % of it, and less than 10 % of the metric's span was unobserved |
 | hollow point, dashed line into it | a partly observed day: the value may be "at least" (the tooltip and table give the unobserved share and the note) |
+| no medication line for a resident, "not monitored" above the chart | that resident's dose routine is not monitored (user1: irregular routine). "No dose seen" is not a missed dose, so a 0 would mislead; the table still lists the counts |
 | gap in the line | the twin could not compute the metric that day (no observed sleep onset, no step count, ...), or more than half of its span was unobserved: never drawn as 0. The table still lists such a value as "mostly unobserved". Without this rule the replay's last two hours (24 June, 8 % of the day) showed as a drop to 0 meals and 0 h out of home. The 50 % is a display convention, not derived from data (below) |
 
 **The 50 % gap cut-off is a display convention, not derived from data.** Nothing in the data

@@ -206,7 +206,7 @@ def location_day(user: str, d: date, rows: list[dict], lab: Labels, rules: M.Met
     lo, hi = M.rows_span(d, rules)
     d0, d1 = M.day_span(d)
     by = {r["minute"]: r for r in rows if lo <= r["minute"] < hi}
-    truth = M.daily(user, d, truth_ledger(list(by.values()), lab), [], rules)["metrics"]
+    truth = M.daily(user, d, truth_ledger(list(by.values()), lab), [], rules, out_unobserved=False)["metrics"]
     day = M.minutes(d0, d1)
     return {"user": user, "date": d.isoformat(), "coverage": M.share(sum(m in by for m in day), len(day)),
             **location(by, d0, d1, truth, lab)}
@@ -284,7 +284,7 @@ def day(path, row: dict, lab: Labels, rules: M.MetricRules, routines=()) -> dict
     d0, d1 = M.day_span(d)
     rows = ledger(path, row["run_id"], row["user"], lo, hi)
     in_day = [r for r in rows if d0 <= r["minute"] < d1]
-    truth = M.daily(row["user"], d, truth_ledger(rows, lab), [], rules, routines=routines)["metrics"]
+    truth = M.daily(row["user"], d, truth_ledger(rows, lab), [], rules, routines=routines, out_unobserved=False)["metrics"]
     twin = M.daily(row["user"], d, rows, [], rules, routines=routines)["metrics"]
     loc = location({r["minute"]: r for r in rows}, d0, d1, truth, lab)
     out = {"user": row["user"], "date": row["date"], "run_id": row["run_id"], "coverage": row["coverage"],

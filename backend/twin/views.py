@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from common.schema import TIMEZONE
-from backend.twin.state import (AMBIENT_OUTAGE, BLE_LOST, DETECTED, ESTIMATED, HOUSE_GAP, LAST_SEEN_INSIDE,
+from backend.twin.state import (AMBIENT_OUTAGE, AWAY, BLE_LOST, DETECTED, ESTIMATED, HOUSE_GAP, LAST_SEEN_INSIDE,
                                 LIKELY_OUT, NEVER_SEEN, OBSERVED, UNKNOWN, Alert, Estimate, Gap, Home, Occurrence,
                                 Resident, Value)
 
@@ -44,6 +44,18 @@ def seconds_since(now: datetime | None, t: datetime | None) -> float | None:
     return None if now is None or t is None else round((now - t).total_seconds(), 1)
 
 
+def likely_out_words(last_room: str | None) -> tuple[str, str]:
+    """The two reasons the hall rule says "likely out", each in its own words (label, why):
+    BLE itself reported "away" and then went silent, or the last room was the hallway (the way out).
+    Without any room seen before the silence, there is nothing to say which."""
+    if last_room == AWAY:
+        return "BLE last said away", "no BLE fix since BLE reported them away: likely still out"
+    if last_room is None:
+        return "no room seen", "no BLE fix, and no room seen before: counted as likely out"
+    return (f"last seen {room_name(last_room)}",
+            f"no BLE fix since the {room_name(last_room)}: the hall rule estimates they went out")
+
+
 def observability(h: Home, r: Resident) -> dict:
     """Can the twin see this resident now? observed (BLE places them), estimated (the hall rule says
     likely out), unknown (never seen, last seen inside, BLE lost, or nothing from the home)."""
@@ -57,7 +69,7 @@ def observability(h: Home, r: Resident) -> dict:
                 "why": "BLE places them" if r.location.provenance == OBSERVED else "BLE tag seen in no known room"}
     reading = r.not_detected.reading
     if reading == LIKELY_OUT:
-        return {"state": ESTIMATED, "why": "no BLE fix: the hall rule estimates they went out"}
+        return {"state": ESTIMATED, "why": likely_out_words(r.not_detected.last_room)[1]}
     if reading == LAST_SEEN_INSIDE:
         return {"state": UNKNOWN, "why": f"not detected, last seen in the {r.not_detected.last_room}"}
     if reading == BLE_LOST:
@@ -71,13 +83,14 @@ def room_name(room: str | None) -> str:
 
 def location_label(r: Resident) -> str:
     """The room as the dashboard and the MQTT contract word it. BLE's own "away" and the hall rule's
-    inference never share a word: "away · BLE" is observed, "likely out · last seen hallway" is estimated."""
+    inference never share a word: "away · BLE" is observed; "likely out · last seen hallway" (the hall
+    rule) and "likely out · BLE last said away" (silent after away) are estimated."""
     loc = r.location
     if loc.provenance == OBSERVED:
         return f"{room_name(loc.value)} · BLE"
     if loc.value == LIKELY_OUT:
         last = r.not_detected.last_room if r.not_detected else None
-        return f"likely out · last seen {room_name(last)}" if last else "likely out · no room seen"
+        return f"likely out · {likely_out_words(last)[0]}"
     if r.detection == NEVER_SEEN:
         return "unknown · no BLE fix yet"
     if r.last_known_room.value is not None:

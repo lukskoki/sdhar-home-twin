@@ -97,6 +97,28 @@ def test_metrics_are_stored_per_local_day_and_served(service):
     assert day["short_history_minutes"] == 3 and day["short_history"]["lookback_min"] == 240
 
 
+def test_metrics_from_to_select_the_local_dates(service):
+    for d in ("2022-06-10", "2022-06-11", "2022-06-12"):
+        for user in ("user1", "user2"):
+            service.store.put_daily({"user": user, "date": d, "coverage": 1.0, "metrics": {}}, 1, at(0))
+    service.store.commit()
+    client = TestClient(create_app(service))
+
+    def dates(**params):
+        r = client.get("/api/metrics", params=params)
+        assert r.status_code == 200, r.text
+        return [(x["date"], x["user"]) for x in r.json()["days"]]
+
+    assert len(dates()) == 6
+    assert dates(**{"from": "2022-06-11", "to": "2022-06-11"}) == [("2022-06-11", "user1"), ("2022-06-11", "user2")]
+    assert [d for d, _ in dates(**{"from": "2022-06-11"})] == ["2022-06-11"] * 2 + ["2022-06-12"] * 2
+    assert dates(to="2022-06-10", user="user2") == [("2022-06-10", "user2")]
+    assert dates(start="2022-06-12") == dates(**{"from": "2022-06-12"})            # the older names still work
+    for bad in ({"from": "12.06.2022"}, {"to": "2022-6-1x"}, {"from": "2022-06-12", "to": "2022-06-10"},
+                {"from": "2022-06-10", "start": "2022-06-11"}):
+        assert client.get("/api/metrics", params=bad).status_code == 400, bad
+
+
 def test_metrics_without_labels_are_the_same(service, tmp_path, limits):
     feed(service)
     other = TwinService(limits, Store(tmp_path / "other.sqlite"))

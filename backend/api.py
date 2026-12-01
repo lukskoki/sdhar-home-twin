@@ -4,8 +4,9 @@
   GET  /api/status    is the service up, is it connected, how many messages it has read
   GET  /api/limits    every limit the rules use, and where each comes from
   GET  /api/alerts    the active alerts, or the history (?status=resolved|closed|active, ?limit=)
-  GET  /api/metrics   the stored daily care metrics (?user=, ?start=, ?end= as YYYY-MM-DD), and this
-                      run's days so far (`live`, which the coverage guard may not have stored)
+  GET  /api/metrics   the stored daily care metrics (?user=, ?from=, ?to= as inclusive local dates
+                      YYYY-MM-DD; ?start=/?end= still work), and this run's days so far (`live`, which
+                      the coverage guard may not have stored)
   GET  /api/validation        EVALUATION ONLY (uses the dataset's labels): per stored day the accuracy of
                               the estimates and the care metrics from labels vs from the model, and the
                               confusion matrix (backend/validation.py)
@@ -17,9 +18,10 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
 from backend import validation
@@ -28,6 +30,25 @@ from backend.store import daily_rows, parse_ts, recent_alerts
 from backend.twin import views
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+
+
+def local_date_range(from_: str | None, to: str | None, start: str | None, end: str | None) -> tuple:
+    """?from=&to= (inclusive local dates, YYYY-MM-DD), or their older names ?start=&end=. A date that is
+    not YYYY-MM-DD, both names for one bound, or from after to is a 400, never a silent whole list."""
+    out = []
+    for new, old, name in ((from_, start, "from"), (to, end, "to")):
+        if new is not None and old is not None:
+            raise HTTPException(400, f"give either ?{name}= or its older name, not both")
+        v = new if new is not None else old
+        if v is not None:
+            try:
+                v = date.fromisoformat(v).isoformat()
+            except ValueError:
+                raise HTTPException(400, f"?{name}= must be a local date like 2022-06-12, not {v!r}")
+        out.append(v)
+    if out[0] and out[1] and out[0] > out[1]:
+        raise HTTPException(400, f"?from={out[0]} is after ?to={out[1]}")
+    return tuple(out)
 
 
 def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path = FRONTEND) -> FastAPI:
@@ -52,7 +73,9 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
         return {"alerts": recent_alerts(service.store.path, limit=limit, status=status)}
 
     @app.get("/api/metrics", summary="Daily care metrics per resident and local date")
-    def metrics(user: str | None = None, start: str | None = None, end: str | None = None) -> dict:
+    def metrics(user: str | None = None, from_: str | None = Query(None, alias="from"),
+                to: str | None = None, start: str | None = None, end: str | None = None) -> dict:
+        start, end = local_date_range(from_, to, start, end)
         live = [r for (u, d), r in sorted(service.live.items(), key=lambda kv: (kv[0][1], kv[0][0]))
                 if (user is None or u == user) and (start is None or d >= start) and (end is None or d <= end)]
         return {"tz": "Europe/Madrid", "run_id": service.state.run_id, "version": service.metrics_version,

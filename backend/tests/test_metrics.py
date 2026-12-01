@@ -85,6 +85,47 @@ def test_a_partly_unobserved_day_gives_at_least():
     assert out["unobserved_share"] == round(120 / 1440, 3)
 
 
+# ---- meals and medication happen at home: out of home is unobserved for them ----
+
+@pytest.mark.parametrize("where", [dict(room="away", prov=OBSERVED), dict(room=LIKELY_OUT, prov=ESTIMATED)],
+                         ids=["ble_away", "likely_out"])
+def test_a_day_fully_out_of_home_leaves_meals_and_doses_not_computable(where):
+    # 12 June: user1 out all 1,440 minutes; the model, sure, says OUT HOME all day
+    rows = whole_record(activity="OUT HOME", **where)
+    out = compute(rows)["metrics"]
+    for key in ("meals", "medication"):
+        m = out[key]
+        assert m["value"] is None and m["headline"] is None, key       # never a solid 0
+        assert m["unobserved_share"] == 1.0, key
+        assert m["note"] == "not computable: out of home all day", key
+        assert m["out_of_home_min"] == 1440, key
+    assert out["time_out_of_home"]["value"] == 1440                    # time out still counts it
+
+
+def test_a_meal_minute_out_of_home_is_not_counted_and_the_note_says_why():
+    rows = whole_record()
+    put(rows, utc(10), utc(10, 30), activity="EAT")                     # at home: counted
+    put(rows, utc(13), utc(13, 30), activity="EAT", room="away")       # BLE says away: not seen
+    put(rows, utc(13, 30), utc(17), activity="OUT HOME", room="away")
+    m = compute(rows)["metrics"]["meals"]
+    assert m["value"] == 1 and m["times"] == ["12:00"]
+    assert m["out_of_home_min"] == 240 and m["unobserved_share"] == round(240 / 1440, 3)
+    assert "at least: part of the day was out of home or unobserved" in m["note"]
+
+
+def test_the_labels_side_counts_meals_out_of_home():
+    rows = whole_record(activity="OUT HOME", room="away")
+    put(rows, utc(13), utc(13, 30), activity="EAT", room="away")
+    out = M.daily("user1", D, list(rows.values()), [], RULES, out_unobserved=False)["metrics"]
+    assert out["meals"]["value"] == 1 and out["meals"]["out_of_home_min"] == 0
+
+
+def test_a_share_above_zero_never_rounds_to_zero():
+    assert M.share(0, 1440) == 0.0
+    assert M.share(1, 5000) == 0.001
+    assert M.share(1, 1440) == 0.001
+
+
 # ---- the local day ----
 
 def test_the_day_is_the_madrid_calendar_day():

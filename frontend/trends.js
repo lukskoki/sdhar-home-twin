@@ -10,11 +10,15 @@
 //   - a gap is a day the twin could not compute (never drawn as 0), or one whose metric was more
 //     than half unobserved: a count from a 2-hour stub of a day would read as a drop to 0. The
 //     table still lists it as "mostly unobserved";
+//   - medication has no line for a resident whose dose routine is not monitored (user1's is
+//     irregular): "no dose seen" there is not a missed dose, so a 0 would mislead. The chart says
+//     "not monitored" for that resident instead, and the table lists the counts;
 //   - each chart has its own unit and axis (no shared or dual axes).
 "use strict";
 
 const WELL_OBSERVED = { coverage: 0.9, unobserved: 0.1 };
 const MOSTLY_UNOBSERVED = 0.5;       // a metric more unobserved than this is not drawn
+const MONITORED_ONLY = new Set(["medication"]);   // drawn only for residents whose routine is watched
 
 // [metric key, title, unit label, value -> plotted number, plotted number -> text, y axis starts at 0]
 const TREND_METRICS = [
@@ -59,6 +63,9 @@ function seriesPoints(days, dates, user, key, value) {
     const row = days.find((r) => r.user === user && r.date === d);
     const m = row && row.metrics[key];
     if (!m) return { y: null, hollow: false, row: null, m: null };
+    if (MONITORED_ONLY.has(key) && m.monitoring && !m.monitoring.monitored) {
+      return { y: null, hollow: false, row, m, unmonitored: m.monitoring.reason, v: m.value == null ? null : value(m) };
+    }
     const mostly = m.value != null && (m.unobserved_share ?? 1) > MOSTLY_UNOBSERVED;
     return { y: m.value == null || mostly ? null : value(m), hollow: !wellObserved(row, m), row, m, mostly,
              v: m.value == null ? null : value(m) };
@@ -109,11 +116,15 @@ const crosshair = {
   },
 };
 
+// The resident's routine is not monitored: why, in the backend's words ("irregular routine").
+const notMonitored = (p) => `not monitored (${p.unmonitored}): not drawn`;
+
 function tooltipLine(p, fmt) {
   if (!p.m) return "not recorded";
-  const pct = Math.round((p.m.unobserved_share ?? 1) * 100);
-  if (p.y == null) return p.mostly ? `mostly unobserved (${pct}%): not drawn` : p.m.note || "not computable";
-  const parts = [fmt(p.y), `${pct}% unobserved`];
+  if (p.unmonitored) return notMonitored(p);
+  const pct = shareText(p.m.unobserved_share ?? 1);
+  if (p.y == null) return p.mostly ? `mostly unobserved (${pct}): not drawn` : p.m.note || "not computable";
+  const parts = [fmt(p.y), `${pct} unobserved`];
   if (p.row.coverage < 1) parts.push(`day ${Math.round(p.row.coverage * 100)}% recorded`);
   if (p.m.note) parts.push(p.m.note);
   return parts.join(" · ");
@@ -122,19 +133,29 @@ function tooltipLine(p, fmt) {
 function trendTable(dates, users, points, fmt) {
   const cell = (p) => {
     if (!p.m) return `<td class="none">not recorded</td>`;
-    const pct = Math.round((p.m.unobserved_share ?? 1) * 100);
-    if (p.mostly) return `<td class="none">${esc(fmt(p.v))} <span class="sub">mostly unobserved (${pct}%), not drawn${
+    const pct = shareText(p.m.unobserved_share ?? 1);
+    if (p.unmonitored) return `<td class="none">${esc(p.m.headline ?? p.m.note ?? "not computable")} <span class="sub">${
+      esc(notMonitored(p))}</span></td>`;
+    if (p.mostly) return `<td class="none">${esc(fmt(p.v))} <span class="sub">mostly unobserved (${pct}), not drawn${
       p.m.note ? `; ${esc(p.m.note)}` : ""}</span></td>`;
     if (p.y == null) return `<td class="none">${esc(p.m.note || "not computable")}</td>`;
-    return `<td>${esc(fmt(p.y))}${p.hollow ? ` <span class="sub">${pct}% unobserved${p.row.coverage < WELL_OBSERVED.coverage
+    return `<td>${esc(fmt(p.y))}${p.hollow ? ` <span class="sub">${pct} unobserved${p.row.coverage < WELL_OBSERVED.coverage
       ? `, day ${Math.round(p.row.coverage * 100)}% recorded` : ""}</span>` : ""}</td>`;
   };
   return `<table class="trend-table"><thead><tr><th scope="col">Day</th>${users.map((u) => `<th scope="col">${esc(u)}</th>`).join("")}</tr></thead>
     <tbody>${dates.map((d, i) => `<tr><th scope="row">${esc(dateLabel(d))}</th>${users.map((u) => cell(points[u][i])).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
+// The residents a chart leaves out because their routine is not monitored, and why.
+function unmonitored(users, points) {
+  return users.map((u) => [u, points[u].find((p) => p.unmonitored)]).filter(([u, p]) => p &&
+    points[u].every((q) => q.y == null)).map(([u, p]) => [u, p.unmonitored]);
+}
+
 function summary(title, users, points, fmt) {
+  const off = new Map(unmonitored(users, points));
   return `${title}: ` + users.map((u) => {
+    if (off.has(u)) return `${u} not monitored (${off.get(u)}), not drawn`;
     const ys = points[u].filter((p) => p.y != null);
     return ys.length ? `${u} from ${fmt(Math.min(...ys.map((p) => p.y)))} to ${fmt(Math.max(...ys.map((p) => p.y)))} over ${ys.length} days`
       : `${u} not computable on any day`;
@@ -206,6 +227,7 @@ function renderTrends(days) {
   const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.key));
   box.innerHTML = TREND_METRICS.map(([key, title, unit]) => `<figure class="trend">
       <figcaption><span class="t">${esc(title)}</span><span class="u">${esc(unit)}</span></figcaption>
+      <p class="trend-note" id="trend-note-${key}" hidden></p>
       <div class="canvas-wrap"><canvas id="trend-${key}" role="img"></canvas></div>
       <details data-key="${key}"${open.has(key) ? " open" : ""}><summary>Table</summary><div id="trend-table-${key}"></div></details>
     </figure>`).join("");
@@ -215,6 +237,10 @@ function renderTrends(days) {
     $(`trend-table-${key}`).innerHTML = trendTable(dates, users, points, fmt);
     const canvas = $(`trend-${key}`);
     canvas.setAttribute("aria-label", summary(title, users, points, fmt));
+    const off = unmonitored(users, points), note = $(`trend-note-${key}`);
+    note.hidden = !off.length;
+    note.innerHTML = off.map(([u, why]) => `<span class="swatch s${esc(u.replace("user", ""))}"></span>${
+      esc(u)}: not monitored (${esc(why)}), no line`).join(" · ");
     const tick = (v) => (unit === "hours" ? `${v} h` : Number(v).toLocaleString("en-GB"));
     const chart = lineChart(canvas, labels, users, points, { zero, tick, tip: (p) => tooltipLine(p, fmt) });
     trends.charts.push(chart);

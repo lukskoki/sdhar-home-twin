@@ -21,6 +21,8 @@ def day_messages():
         pytest.skip("run python -m common.data first")
     import pandas as pd
     ev = pd.read_parquet(EVENTS_FILE, filters=[("day", "==", DAY)])
+    if ev.empty:                                 # e.g. only the replay's days 48-62 are on this machine
+        pytest.skip(f"day {DAY} is not in {EVENTS_FILE}")
     topics, msgs = Topics(), []
     start = ev["ts"].min().floor("D")
     next_clock = start

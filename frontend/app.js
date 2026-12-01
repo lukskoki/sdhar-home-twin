@@ -12,6 +12,14 @@ const $ = (id) => document.getElementById(id);
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+// A share as a percentage. Above 0 is never "0%" (it would contradict "part of the day was
+// unobserved" next to it) and below 1 never "100%": they read "< 1%" and "> 99%".
+function shareText(s) {
+  if (s == null) return "–";
+  if (s > 0 && s < 0.005) return "< 1%";
+  if (s < 1 && s >= 0.995) return "> 99%";
+  return `${Math.round(s * 100)}%`;
+}
 const time = (iso) => (iso ? fmtTime.format(new Date(iso)) : "–");
 const clockTime = (iso) => (iso ? fmtClock.format(new Date(iso)) : "–");
 
@@ -188,15 +196,15 @@ function routineChips(m) {
 
 function metricRow(key, label, m) {
   const v = metricValue(key, m);
-  const pct = Math.round((m.unobserved_share ?? 1) * 100);
+  const share = m.unobserved_share ?? 1, pct = shareText(share);
   // the value already says "not computable": the note gives only the why
   const note = [m.value == null && m.note ? m.note.replace(/^not computable: /, "") : m.note, v.sub].filter(Boolean);
   return `<tr><th scope="row">${esc(label)}</th>
     <td class="v${m.value == null ? " none" : ""}">${esc(v.main)}${note.length
       ? `<span class="sub">${note.map(esc).join(" · ")}</span>` : ""}${routineChips(m)}</td>
     <td>${provBadges(m)}<span class="sub">${esc(m.source)}</span></td>
-    <td><span class="unobs" title="${pct}% of the span unobserved for this source"><span class="bar" aria-hidden="true"><span
-      style="width:${pct}%"></span></span>${pct}%</span></td></tr>`;
+    <td><span class="unobs" title="${pct} of the span unobserved for this source"><span class="bar" aria-hidden="true"><span
+      style="width:${share > 0 ? Math.max(share * 100, 2) : 0}%"></span></span>${pct}</span></td></tr>`;
 }
 
 function shortHistory(row) {
@@ -210,7 +218,7 @@ function shortHistory(row) {
 
 function dailyCard(user, row, live) {
   if (!row) return `<article class="tile"><h3><span>${esc(user)}</span></h3><p class="small muted">Nothing recorded for this day.</p></article>`;
-  const cov = Math.round(row.coverage * 100);
+  const cov = row.coverage;
   const older = live && live.run_id !== row.run_id;
   const liveNote = older
     ? `the current recording has ${Math.round(live.coverage * 100)}% of this day so far; showing an earlier one that recorded more` : "";
@@ -218,7 +226,7 @@ function dailyCard(user, row, live) {
   const runTip = `run ${row.run_id}${older ? ` (current run ${live.run_id})` : ""}`;
   const meta = [liveNote, shortHistory(row)].filter(Boolean).join(" · ");
   return `<article class="tile">
-    <h3><span>${esc(user)}</span><span class="small" title="${esc(runTip)}">${cov < 100 ? `recorded ${cov}% of the day` : "whole day recorded"}</span></h3>
+    <h3><span>${esc(user)}</span><span class="small" title="${esc(runTip)}">${cov < 1 ? `recorded ${shareText(cov)} of the day` : "whole day recorded"}</span></h3>
     ${meta ? `<p class="day-meta">${meta}</p>` : ""}
     <table class="metrics"><colgroup><col class="k"><col class="v"><col class="s"><col class="u"></colgroup><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source</th>
       <th scope="col">Unobserved</th></tr></thead>
