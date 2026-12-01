@@ -150,6 +150,14 @@ carer sees after a prefill. For preparing a visit the dashboard keeps the histor
   (user1's breakfast of 11 June, from before the monitorability rule) was still active in the
   database and returned by `/api/alerts?status=active`.
 
+**Known issue: the closing time of an alert closed by a jump.** A seek or loop closes the old
+run's open alerts at the clock time of the *new* position (`alerts.close_all` takes the jump
+message's time), so the stored `resolved_at` of such an alert can be days before it was raised (the
+stale v1 sensor of 18 June reads "closed … Thu 9 Jun"). The history shows no time for these
+("closed by a jump (seek or loop)"). The source is not changed because `alerts.py` belongs to the
+frozen rules version `afde6e4ed388`; a fix (close at the old run's last time, as "closed: run
+ended" does) would mean a new rules version.
+
 After the prefill (run 59) the history holds the 9 routine alerts of the offline evaluation, all low
 confidence and expired, plus the stale v1 sensor of 18 June.
 
@@ -253,7 +261,7 @@ below 1 as "> 99%").
 | Meals | the model, EAT, at home | estimated | episodes of at least 5 EAT minutes (merged across up to 15 min of something else), with times | no sure estimate, or out of home (BLE away or likely out) |
 | Medication | the model, TAKE MEDS, at home | estimated | episodes of at least 1 minute (merged across 5 min), with times, plus the alerts' judgement of the usual window | no sure estimate, or out of home (BLE away or likely out) |
 | Time out of home | BLE `away` + the hall rule's `likely out` | observed, estimated, or mixed (both parts given) | minutes out; the model's OUT HOME minutes alongside as a cross-check, never the source | house gap, unknown, last seen inside, BLE lost, not recorded |
-| Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | as for heart rate. A day with no reading above 0 is "not computable" |
+| Steps | the wristband's own daily count | observed | its highest reading of the day (summed across a reset mid-day), with the time of the last reading | the time after the band's last reading of the day: the counter is complete up to that reading however rarely the band reports, so band silence before it loses no step. A day with no reading above 0 is "not computable" (100 % unobserved). Before this, steps used heart rate's band-silence rule: 14 June read "7,925" next to "95 % unobserved" although the count was complete at 23:25 |
 | Heart rate | the wristband | observed | mean, min and max of the minute means | band silent while not known to be out. Minutes out of home without band data are left out of the span (noted) |
 
 **Meals and medication are only observable at home.** The home's sensors and the model cannot see a
@@ -263,6 +271,15 @@ spent out is "not computable: out of home all day", not 0 meals (user1, 12 June:
 minutes, shown before this fix as a solid "0 meals, 0 % unobserved"). A partly out day says "part of
 the day was out of home or unobserved"; `out_of_home_min` gives the minutes. The labels' side of the
 validation counts every minute: the labels see everywhere.
+
+**An onset at midnight is the model's, not the day boundary.** user1's sleep on 14 June reads
+"00:00 → 05:41". The night is read from 20:00 the evening before (an onset at 23:56 on 10 June, or
+22:59 on 21 June, is found as such), so midnight is no boundary for sleep. That night user1 read in
+bed until 23:53, the model was unsure from 23:55 to 23:59 (best guess SLEEP, not counted) and sure of
+SLEEP from 00:00; the labels say SLEEP from 00:05 and BLE has user1 in the bedroom from 23:55. The
+onset is real and 5 minutes early. Likewise both residents' "01:00" on 18 June: the labels say 00:58.
+A test keeps the case (an onset where the model first became sure, unsure minutes before it not
+counted).
 
 **Counts never read "0" or "at least 0".** Meals, doses and night bathroom visits carry a
 `headline` the panel shows as it is: "2 meals", "1 dose", and for zero "no meal seen" / "no dose

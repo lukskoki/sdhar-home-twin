@@ -585,3 +585,35 @@ breakfast, 11 June) was still active in the database.
 | `/api/alerts/history` | Claude | the 9 routine alerts of run 59 (user2: breakfast 14, 15, 17 June; evening dose 13, 14, 15, 19, 20, 22 June; all low confidence, expired) and the stale v1 sensor of 18 June |
 | Dashboard, headless Chrome, `#day=2022-06-14&history` | Claude | history open with 10 alerts, 14 June shows "breakfast not confirmed · low · model unsure for 27 min · expired: not seen later"; user2's card on 14 June: "2 alerts: breakfast not confirmed · low confidence; evening dose not confirmed · low confidence"; the meals and medication trend tables list the alert |
 | The resident filter and the trend tooltip on hover | — | not clicked or hovered (headless); the filter is a client-side filter of the same rows, the tooltip uses the same text as the table |
+
+## Session 1, continued: 1 Dec 2026, steps share and a midnight onset
+
+### What Alex decided
+- Browser check by Alex: alert history (10 alerts), resident filter (user2 → 9 rows) and the trend
+  tooltips work. The jump closing time: keep the display fix, do not change the frozen rules; list it
+  as a known issue in docs/backend.md.
+- Steps: "unobserved" is the time after the band's last reading of the day (its counter is complete
+  until then); a day without readings is not computable. Heart rate keeps band silence.
+- Check whether user1's sleep onset at exactly 00:00 on 14 June is real or a day-boundary artefact.
+
+### What Claude did
+- metrics.wristband(): steps' unobserved share = minutes after the last reading's minute, over the day;
+  none → not computable, 100 %. Tests: the 14 June case (band silent 95 % of the day, reading 7,925 at
+  23:25 → 34 min unobserved, heart rate still 95 %), a last reading at noon (719 min), no reading.
+- The 14 June onset, checked against the ledger, the labels and BLE: **real, not an artefact.** user1
+  read in bed until 23:53 (BLE bedroom from 23:55), the model was unsure 23:55-23:59 (best guess
+  SLEEP, not counted) and sure of SLEEP from 00:00; the labels say SLEEP from 00:05. The night window
+  starts at 20:00, and other nights' onsets before midnight are found (23:56 on 10 June, 22:59 on 21
+  June). The model's time features (hour as sin/cos) are continuous at midnight. Both residents'
+  "01:00" on 18 June is real too (labels 00:58). Test added for an onset where the model first became
+  sure. Documented in docs/backend.md.
+- Known issue in docs/backend.md: an alert closed by a jump is stored with the new position's clock
+  time (alerts.close_all, frozen); the history shows no time for it.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 175 passed, 1 skipped |
+| Prefill re-run (run 67, 32 resident-days) | Claude | 14 June user1: steps 7,925 at 23:25, 2 % unobserved (was 95 %); heart rate 95 % unchanged; user2 5,915, 2 %; 12 June user1 not computable, 100 %; alert history still 10 alerts |
+| 14 June cards in the dashboard (DOM, headless Chrome) | Claude | "Steps 7,925 … 2%", "Heart rate 53 bpm … 95%", "Sleep 5 h 41 min 00:00 → 05:41" |
+| 24 June (the replay's 2-hour stub) | Claude | still the row of run 29, computed before this change (the coverage guard keeps it): its steps read 92 % unobserved instead of 100 %; not drawn either way |

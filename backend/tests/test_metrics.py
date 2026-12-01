@@ -126,6 +126,21 @@ def test_a_share_above_zero_never_rounds_to_zero():
     assert M.share(1, 1440) == 0.001
 
 
+def test_a_sure_sleep_onset_at_midnight_is_kept_and_unsure_minutes_before_it_do_not_count():
+    # 14 June, user1: reading until 23:53, the model unsure (best guess SLEEP) 23:55-23:59, sure SLEEP
+    # from 00:00. The night window starts at 20:00 the evening before, so minutes before midnight are
+    # read (an onset at 23:56 is found as such); the onset is 00:00 because that is when the model
+    # was first sure, not because the day starts there
+    rows = whole_record(room="bedroom")
+    put(rows, utc(21, day=9), utc(21, 55, day=9), activity="READ")
+    put(rows, utc(21, 55, day=9), utc(22, day=9), activity="SLEEP", status="low confidence")
+    put(rows, utc(22, day=9), utc(3, 41), activity="SLEEP")
+    m = compute(rows)["metrics"]["sleep"]
+    assert (m["onset"], m["wake"]) == ("00:00", "05:41")
+    put(rows, utc(21, 56, day=9), utc(22, day=9), activity="SLEEP")      # had it been sure from 23:56
+    assert compute(rows)["metrics"]["sleep"]["onset"] == "23:56"
+
+
 # ---- the local day ----
 
 def test_the_day_is_the_madrid_calendar_day():
@@ -249,6 +264,26 @@ def test_steps_are_the_bands_daily_count():
     assert m["heart_rate"]["min"] == 60.0 and m["heart_rate"]["max"] == 90.0
 
 
+def test_steps_unobserved_is_the_time_after_the_last_reading_not_band_silence():
+    # 14 June: the band silent most of the day (95 % for heart rate), but its counter read 7,925 at
+    # 23:25: the count is complete until then, so only the 34 minutes after it are unobserved
+    rows = whole_record(band=False)
+    put(rows, utc(6), utc(7), bpm=80.0)                                   # an hour of heart rate
+    rows[utc(6, 30)]["steps_counter"] = 1200.0
+    rows[utc(21, 25)]["steps_counter"] = 7925.0                           # 23:25 Madrid
+    m = compute(rows)["metrics"]
+    assert m["steps"]["value"] == 7925 and m["steps"]["as_of"] == "23:25"
+    assert m["steps"]["unobserved_share"] == round(34 / 1440, 3)
+    assert m["heart_rate"]["unobserved_share"] == round(1380 / 1440, 3)   # heart rate: band silence, as before
+
+
+def test_a_day_whose_last_step_reading_is_at_noon_is_half_unobserved():
+    rows = whole_record()
+    rows[utc(10)]["steps_counter"] = 3000.0                               # 12:00 Madrid, nothing after
+    m = compute(rows)["metrics"]["steps"]
+    assert m["value"] == 3000 and m["unobserved_share"] == round(719 / 1440, 3)
+
+
 def test_there_is_no_active_minutes_metric():
     # dropped in the S3 review: the band reports too sparsely for steps per minute (docs/backend.md)
     m = compute(whole_record(counter=None))["metrics"]
@@ -267,6 +302,7 @@ def test_a_day_without_step_readings_is_not_zero_steps():
     rows = whole_record()                                                 # the band alive (heart rate) only
     m = compute(rows)["metrics"]
     assert m["steps"]["value"] is None and "no step count" in m["steps"]["note"]
+    assert m["steps"]["unobserved_share"] == 1.0
     assert m["heart_rate"]["value"] == 70.0
 
 

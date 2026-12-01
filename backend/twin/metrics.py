@@ -329,8 +329,12 @@ def daily_steps(rows: dict, day: list[datetime]) -> tuple[float | None, datetime
 
 
 def wristband(rows: dict, day: list[datetime]) -> dict:
-    """Steps and heart rate. Unobserved: the band silent while the resident is not
-    known to be out. Minutes out of home without band data are left out of the span (noted)."""
+    """Steps and heart rate.
+    Heart rate: unobserved = the band silent while the resident is not known to be out; minutes out
+    of home without band data are left out of the span (noted).
+    Steps: the band's own daily counter, complete up to its last reading of the day, however rarely
+    it reports. Unobserved = the time after that reading until the day's end (steps then are not in
+    the count); a day without a reading above 0 is not computable."""
     alive, unobs, out_silent = [], 0, 0
     for m in day:
         row = rows.get(m)
@@ -346,10 +350,11 @@ def wristband(rows: dict, day: list[datetime]) -> dict:
     steps, last = daily_steps(rows, day)
     bpm = [r["bpm"] for r in alive if r.get("bpm") is not None]
     if steps is None:
-        steps_m = metric(None, "steps", "wristband (its daily count)", OBSERVED, unobs, total,
+        steps_m = metric(None, "steps", "wristband (its daily count)", OBSERVED, len(day), len(day),
                          "not computable: no step count from the wristband this day (at most its midnight reset)")
     else:
-        steps_m = metric(round(steps), "steps", "wristband (its daily count)", OBSERVED, unobs, total,
+        after = sum(m > last for m in day)       # the minutes after the last reading's minute
+        steps_m = metric(round(steps), "steps", "wristband (its daily count)", OBSERVED, after, len(day),
                          f"the band's count at {hhmm(last)}, its last reading of the day", as_of=hhmm(last))
     return {
         "steps": steps_m,
