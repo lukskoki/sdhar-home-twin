@@ -81,22 +81,33 @@ def main(argv=None) -> int:
           f"playing days {first_day}-{last_day} at {args.speed:.0f}x")
 
     ctl = topics.control
-    conn.publish(ctl, {"action": "speed", "value": args.speed})
+    # Pause, then seek. A clock from before the seek (the retained one too) can be anywhere, even in
+    # the first day, so the seek has happened only once a paused clock stands at that day's midnight.
+    conn.publish(ctl, {"action": "pause"})
     conn.publish(ctl, {"action": "seek", "day": first_day})
-    conn.publish(ctl, {"action": "resume"})
-    started, seen_start, prev, done, last_print = time.time(), False, None, False, 0.0
-    while time.time() - started < args.timeout and not done:
+    started, at_start = time.time(), False
+    while not at_start and time.time() - started < 30:
+        news.wait(1.0)
+        news.clear()
+        with lock:
+            batch, clocks[:] = list(clocks), []
+        at_start = any(c.get("paused") and parse_ts(c["sim_ts"]) == t_first for c in batch)
+    if at_start:
+        conn.publish(ctl, {"action": "speed", "value": args.speed})
+        conn.publish(ctl, {"action": "resume"})
+    else:
+        print(f"the replay did not seek to day {first_day} in 30 s")
+    prev, done, last_print = t_first, False, 0.0
+    while at_start and time.time() - started < args.timeout and not done:
         news.wait(1.0)
         news.clear()
         with lock:
             batch, clocks[:] = list(clocks), []
         for c in batch:
             t = parse_ts(c["sim_ts"])
-            if not seen_start:
-                seen_start = t < t_first + timedelta(hours=1)      # the seek has happened
-            elif t >= t_end - timedelta(minutes=1) or (prev is not None and t < prev):
+            if t >= t_end - timedelta(minutes=1) or t < prev:
                 done = True                                        # the last day ended (or the replay looped)
-            prev = t if seen_start else prev
+            prev = max(prev, t)
         if prev is not None and time.time() - last_print > 20:
             print(f"  at {prev:%Y-%m-%d %H:%M} UTC ({time.time() - started:.0f} s)")
             last_print = time.time()
