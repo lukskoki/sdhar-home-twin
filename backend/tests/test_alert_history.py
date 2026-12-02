@@ -120,3 +120,35 @@ def test_routine_names_follow_the_window_start():
     assert views.routine_name("EAT", "2022-06-14T12:56:00Z") == "lunch"          # 14:56
     assert views.routine_name("EAT", "2022-06-14T19:26:00Z") == "dinner"         # 21:26
     assert views.routine_name("TAKE MEDS", "2022-06-14T20:51:00Z") == "evening dose"
+
+
+def test_a_later_run_keeps_its_own_row_of_the_same_alert(tmp_path):
+    """Alert ids repeat across runs (routine@date): a seek back must not move run 1's alert to run 2."""
+    store = Store(tmp_path / "twin.sqlite")
+    put_alert(store, "user2-eat-1@2022-06-14", 1)
+    put_alert(store, "user2-eat-1@2022-06-14", 2, status="active", resolution=None)
+    put_day(store, "user2", "2022-06-14", 1)
+    store.commit()
+    rows = store.conn.execute("SELECT run_id, status FROM alerts ORDER BY run_id").fetchall()
+    assert [tuple(r) for r in rows] == [(1, "expired"), (2, "active")]
+    assert [a["run_id"] for a in alert_history(store.path)] == [1]
+
+
+def test_an_older_database_is_rekeyed_on_open(tmp_path):
+    path = tmp_path / "old.sqlite"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE alerts (id TEXT PRIMARY KEY, run_id INTEGER, kind TEXT, level TEXT, severity TEXT, "
+                 "title TEXT, text TEXT, confidence TEXT, reasons TEXT, user TEXT, sensor TEXT, activity TEXT, since TEXT, "
+                 "deadline TEXT, raised_at TEXT, status TEXT, resolved_at TEXT, resolution TEXT)")
+    conn.execute("INSERT INTO alerts (id, run_id, kind, status) VALUES ('a@1', 1, 'meal_not_confirmed', 'expired')")
+    conn.execute("CREATE TABLE occurrences (routine_id TEXT NOT NULL, start TEXT NOT NULL, run_id INTEGER, user TEXT, "
+                 "activity TEXT, level TEXT, deadline TEXT, status TEXT, seen INTEGER, seen_min INTEGER, confidence TEXT, "
+                 "reasons TEXT, evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (routine_id, start))")
+    conn.commit()
+    conn.close()
+    store = Store(path)
+    pk = [r[1] for r in sorted((r for r in store.conn.execute("PRAGMA table_info(alerts)") if r[5]), key=lambda r: r[5])]
+    assert pk == ["id", "run_id"]
+    assert store.conn.execute("SELECT id, run_id, status FROM alerts").fetchall()[0][:] == ("a@1", 1, "expired")
+    put_alert(store, "a@1", 2, status="active")
+    assert store.conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 2
