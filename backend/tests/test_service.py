@@ -160,3 +160,21 @@ def test_the_page_is_revalidated_so_a_rebuild_is_never_served_from_the_cache(ser
     client = TestClient(create_app(service, frontend=tmp_path))
     assert client.get("/app.js").headers["cache-control"] == "no-cache"
     assert "no-cache" not in client.get("/api/status").headers.get("cache-control", "")
+
+
+def test_feed_watchdog_notices_a_stopped_feed_on_real_time(tmp_path, limits):
+    """The twin's rules run on simulated time, which freezes when nothing arrives; the watchdog
+    reads real time, so a dead replay or broker is still noticed."""
+    import backend.service as svc
+    now = [100.0]
+    service = TwinService(limits, Store(tmp_path / "w.sqlite"), wall=lambda: now[0])
+    assert service.check_feed() is False                     # nothing yet: not stalled
+    feed(service, minutes=1, labels=False)
+    now[0] += svc.FEED_STALL_S - 1
+    assert service.check_feed() is False
+    now[0] += 2
+    assert service.check_feed() is True
+    st = service.status()["feed"]
+    assert st["stalled"] is True and st["last_message_s_ago"] == svc.FEED_STALL_S + 1
+    feed(service, minutes=1, labels=False)                   # messages again: recovered
+    assert service.check_feed() is False
