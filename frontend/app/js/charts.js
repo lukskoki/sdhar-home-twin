@@ -2,15 +2,15 @@
 // a row of daily bars with the usual value, and a routine's window. Thin marks, 2 px lines, a hairline grid,
 // tooltips on hover, and every chart has a list or table beside it for keyboards and screen readers.
 
-import { clock, esc, num, showTip, hideTip, onWidth } from "./core.js";
+import { clock, esc, num, minutes, showTip, hideTip, onWidth } from "./core.js";
 import { activityName, groupClass, roomName, ROOMS, GROUPS } from "./words.js";
 
 const grown = new Set();   // charts grow once per session (rules 9.1)
 const growOnce = (key) => { if (grown.has(key)) return ""; grown.add(key); return " chart-grow"; };
 
-/** draw `fn(width)` into el now and whenever its width changes */
-export function mount(el, fn) {
-  const stop = onWidth(el, (w) => { el.innerHTML = fn(w); });
+/** draw `fn(width)` into el now and whenever its width changes, then call `after` */
+export function mount(el, fn, after = null) {
+  const stop = onWidth(el, (w) => { el.innerHTML = fn(w); after?.(); });
   el.__stop?.();
   el.__stop = stop;
 }
@@ -18,48 +18,64 @@ export function mount(el, fn) {
 // ---------------------------------------------------------------- one resident's day
 const LANE = { act: 24, rooms: 7 * 14, hr: 64, steps: 34 };
 const DAY_L = 100;   // the label column: lane names on the left, heart rate ticks right-aligned beside the plot
+const DAY_R = 6;
 const GAP = 16;
+export const MIN_SPAN = 10;   // the narrowest stretch of the day the chart zooms to, in minutes
+/** a time of day for a range's end: 1440 is "24:00", not "00:00" */
+export const clockTo = (m) => (m >= 1440 ? "24:00" : clock(m));
+const TICKS = [1, 2, 5, 10, 15, 30, 60, 180, 240, 360, 720];   // minutes between time labels, finest first
+const kbd = { m: null };   // the keyboard's minute, kept across redraws (there is one day chart at a time)
 
-function hourlySteps(steps) {
-  const out = new Array(24).fill(0);
+/** steps in bins of `size` minutes, from the band's daily counter ([minute, count] where it changed) */
+function stepBins(steps, size) {
+  const out = new Array(Math.ceil(1440 / size)).fill(0);
   let prev = 0;
   for (const [i, c] of steps || []) {
-    const d = c >= prev ? c - prev : c;
-    out[Math.min(23, Math.floor(i / 60))] += d;
+    out[Math.min(out.length - 1, Math.floor(i / size))] += c >= prev ? c - prev : c;
     prev = c;
   }
   return out;
 }
+/** bars per hour for the whole day, finer as the chart zooms in */
+const binFor = (span) => (span > 720 ? 60 : span > 240 ? 15 : span > 60 ? 5 : 1);
 
-/** the activity, room, heart rate and step count of one local day (minutes 0 to 1440) */
-export function dayChart(el, res, { nowMin = null } = {}) {
+/** the activity, room, heart rate and step count of one local day (minutes 0 to 1440), from `zoom[0]` to
+ *  `zoom[1]` when zoomed. Drag across it (or use + and − on the focused chart) to zoom into a stretch;
+ *  `onZoom([from, to])` or `onZoom(null)` (the whole day) asks the page to redraw it. `el.__busy()` is true
+ *  while a drag is under way, and `onIdle()` follows a drag that zoomed nothing. */
+export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {}, onIdle = () => {} } = {}) {
   const shown = res.shown_minutes ?? res.minutes ?? 1440;
-  const perHour = hourlySteps(res.steps);
+  const [v0, v1] = zoom || [0, 1440];
+  const span = v1 - v0;
+  const zoomed = span < 1440;
+  const bin = binFor(span);
+  const bins = stepBins(res.steps, bin);
+  const b0 = Math.floor(v0 / bin), b1 = Math.ceil(v1 / bin);   // the bins in view
   const bpmVals = (res.bpm || []).filter((v) => v != null);
   const lo = bpmVals.length ? Math.min(40, Math.floor(Math.min(...bpmVals) / 10) * 10) : 40;
   const hi = bpmVals.length ? Math.max(100, Math.ceil(Math.max(...bpmVals) / 10) * 10) : 100;
-  const stepMax = Math.max(100, ...perHour);
+  const stepMax = Math.max((100 * bin) / 60, 5, ...bins.slice(b0, b1));
   const at = (arr, m) => arr.find((s) => s.from <= m && m < s.to);
+  const clipId = `day-clip-${String(res.user).replace(/[^\w-]/g, "")}`;
 
   mount(el, (W) => {
-    const L = DAY_L, R = 6, PW = W - L - R;
-    const x = (m) => L + (m / 1440) * PW;
+    const L = DAY_L, PW = W - L - DAY_R;
+    const x = (m) => L + ((m - v0) / span) * PW;
     let y = 0;
-    const out = [];
-    const tops = {};
+    const out = [];    // labels, grid and axes
+    const plot = [];   // the data, clipped to the plot when zoomed
     const label = (text, top, h) => out.push(`<text class="lane-label" x="0" y="${top + h / 2 + 4}">${esc(text)}</text>`);
 
     // activity
-    tops.act = y;
     label("Activity", y, LANE.act);
-    out.push(`<rect class="lane-bg" x="${L}" y="${y}" width="${x(shown) - L}" height="${LANE.act}" rx="3"/>`);
+    plot.push(`<rect class="lane-bg" x="${x(0)}" y="${y}" width="${Math.max(0, x(shown) - x(0))}" height="${LANE.act}" rx="3"/>`);
     for (const s of res.activity || []) {
-      out.push(`<rect class="${groupClass(s.group)}${s.kind === "low" ? " g-unsure" : ""}" x="${x(s.from)}" y="${y}" width="${Math.max(0.6, x(s.to) - x(s.from))}" height="${LANE.act}"/>`);
+      if (s.to <= v0 || s.from >= v1) continue;
+      plot.push(`<rect class="${groupClass(s.group)}${s.kind === "low" ? " g-unsure" : ""}" x="${x(s.from)}" y="${y}" width="${Math.max(0.6, x(s.to) - x(s.from))}" height="${LANE.act}"/>`);
     }
     y += LANE.act + GAP;
 
-    // rooms: one row per room, a 3 px line where they were
-    tops.rooms = y;
+    // rooms: one row per room, a 2 px line where they were
     const rowH = LANE.rooms / ROOMS.length;
     const rowY = Object.fromEntries(ROOMS.map(([k], i) => [k, y + i * rowH + rowH / 2]));
     ROOMS.forEach(([k, n]) => {
@@ -69,83 +85,198 @@ export function dayChart(el, res, { nowMin = null } = {}) {
     let prev = null;
     const path = [];
     for (const s of res.rooms || []) {
-      if (s.room == null || rowY[s.room] == null) { prev = null; continue; }
+      if (s.room == null || rowY[s.room] == null || s.to < v0 || s.from > v1) { prev = null; continue; }
       const yy = rowY[s.room];
       if (prev && prev.to === s.from) path.push(`L${x(s.from).toFixed(1)},${yy}`);
       else path.push(`M${x(s.from).toFixed(1)},${yy}`);
       path.push(`L${x(s.to).toFixed(1)},${yy}`);
       prev = s;
     }
-    out.push(`<path class="series" d="${path.join("")}" stroke-width="2"/>`);
+    plot.push(`<path class="series" d="${path.join("")}" stroke-width="2"/>`);
     y += LANE.rooms + GAP;
 
-    // heart rate
-    tops.hr = y;
+    // heart rate: the minutes in view, and one on each side so the line runs to the edges
     label("Heart rate", y, LANE.hr);
     const yHr = (v) => y + LANE.hr - ((v - lo) / (hi - lo)) * LANE.hr;
     for (const t of [lo, (lo + hi) / 2, hi]) {
       out.push(`<line class="grid-line" x1="${L}" x2="${L + PW}" y1="${yHr(t)}" y2="${yHr(t)}"/>`);
       out.push(`<text x="${L - 6}" y="${yHr(t) + 4}" text-anchor="end">${Math.round(t)}</text>`);
     }
+    const bpm = res.bpm || [];
     const hp = [];
     let pen = false;
-    (res.bpm || []).forEach((v, i) => {
-      if (v == null) { pen = false; return; }
+    for (let i = Math.max(0, v0 - 1); i < Math.min(bpm.length, v1 + 1); i++) {
+      const v = bpm[i];
+      if (v == null) { pen = false; continue; }
       hp.push(`${pen ? "L" : "M"}${x(i + 0.5).toFixed(1)},${yHr(v).toFixed(1)}`);
       pen = true;
-    });
-    out.push(`<path class="series" d="${hp.join("")}" stroke-width="1.5"/>`);
+    }
+    plot.push(`<path class="series" d="${hp.join("")}" stroke-width="1.5"/>`);
     y += LANE.hr + GAP;
 
-    // steps per hour
-    tops.steps = y;
+    // steps per hour, or per 15, 5 or 1 minutes when zoomed in
     label("Steps", y, LANE.steps);
-    const hw = PW / 24;
-    perHour.forEach((v, h) => {
-      if (!v) return;
+    for (let b = b0; b < b1; b++) {
+      const v = bins[b];
+      if (!v) continue;
       const bh = Math.max(2, (v / stepMax) * LANE.steps);
-      out.push(`<rect class="bar${growOnce(`steps-${res.user}-${h}`)}" x="${(x(h * 60) + 1).toFixed(1)}" y="${(y + LANE.steps - bh).toFixed(1)}" width="${Math.max(1, hw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2"/>`);
-    });
+      const bx = x(b * bin) + 1, bw = Math.max(1, x((b + 1) * bin) - x(b * bin) - 2);
+      plot.push(`<rect class="bar${zoomed ? "" : growOnce(`steps-${res.user}-${b}`)}" x="${bx.toFixed(1)}" y="${(y + LANE.steps - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2"/>`);
+    }
     out.push(`<line class="axis-line" x1="${L}" x2="${L + PW}" y1="${y + LANE.steps}" y2="${y + LANE.steps}"/>`);
     y += LANE.steps + 6;
 
-    // time axis
-    const every = PW < 230 ? 12 : PW < 300 ? 6 : PW < 560 ? 4 : 3;   // "00:00" is about 34 px wide; ticks never touch
-    for (let h = 0; h <= 24; h += every) {
-      const xx = x(h * 60);
-      out.push(`<text x="${xx}" y="${y + 12}" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}:00</text>`);
+    // time axis: the finest step whose labels stay 60 px apart ("00:00" is about 34 px wide)
+    const every = TICKS.find((s) => (s / span) * PW >= 60) ?? 720;
+    for (let m = Math.ceil(v0 / every) * every; m <= v1; m += every) {
+      const xx = x(m);
+      const anchor = xx - L < 18 ? "start" : L + PW - xx < 18 ? "end" : "middle";
+      out.push(`<text x="${xx.toFixed(1)}" y="${y + 12}" text-anchor="${anchor}">${clockTo(m)}</text>`);
     }
     const H = y + 18;
-    if (nowMin != null) {
+    if (nowMin != null && nowMin >= v0 && nowMin <= v1) {
       out.push(`<line class="now-line" x1="${x(nowMin)}" x2="${x(nowMin)}" y1="-4" y2="${y}"/>`);
     }
+    out.push(`<rect class="zoom-sel" x="0" y="0" width="0" height="${y}" visibility="hidden"/>`);
     out.push(`<line class="cross" x1="0" x2="0" y1="0" y2="${y}" visibility="hidden"/>`);
     out.push(`<rect class="hit" x="${L}" y="0" width="${PW}" height="${y}"/>`);
-    return `<svg viewBox="0 -6 ${W} ${H + 6}" width="${W}" height="${H + 6}" role="img" aria-label="${esc(summary(res))}">${out.join("")}</svg>`;
-  });
+    return `<svg viewBox="0 -6 ${W} ${H + 6}" width="${W}" height="${H + 6}" role="img" aria-label="${esc(summary(res))}">`
+      + `<defs><clipPath id="${clipId}"><rect x="${L}" y="-6" width="${PW}" height="${H + 6}"/></clipPath></defs>`
+      + `<g clip-path="url(#${clipId})">${plot.join("")}</g>${out.join("")}</svg>`;
+  }, () => { if (document.activeElement === el && el.matches(":focus-visible")) keyCursor(); });
 
-  // hover: a crosshair and the minute in words
-  el.onpointermove = (e) => {
+  // ---- where things are: the plot's box on screen, the minute at an x and the x of a minute
+  const box = () => {
     const svg = el.querySelector("svg");
-    if (!svg) return;
+    if (!svg) return null;
     const r = svg.getBoundingClientRect();
-    const L = DAY_L, PW = r.width - L - 6;
-    const px = e.clientX - r.left;
-    if (px < L || px > L + PW) { hideTip(); svg.querySelector(".cross").setAttribute("visibility", "hidden"); return; }
-    const m = Math.min(1439, Math.max(0, Math.floor(((px - L) / PW) * 1440)));
-    const cross = svg.querySelector(".cross");
-    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", m < shown ? "visible" : "hidden");
-    if (m >= shown) { hideTip(); return; }
+    return { svg, r, L: DAY_L, PW: r.width - DAY_L - DAY_R };
+  };
+  const minuteAt = (b, px) => v0 + ((Math.min(b.L + b.PW, Math.max(b.L, px)) - b.L) / b.PW) * span;
+  const xAt = (b, m) => b.L + ((m - v0) / span) * b.PW;
+  const showCross = (b, px, on) => {
+    const c = b.svg.querySelector(".cross");
+    c.setAttribute("x1", px); c.setAttribute("x2", px); c.setAttribute("visibility", on ? "visible" : "hidden");
+  };
+
+  /** the minute in words, in the tooltip at (cx, cy) */
+  const readout = (m, cx, cy) => {
     const a = at(res.activity || [], m), rm = at(res.rooms || [], m), hr = res.bpm?.[m];
+    const bi = Math.floor(m / bin);
+    const stepsLabel = bin === 60 ? "Steps that hour" : bin === 1 ? "Steps that minute" : `Steps ${clock(bi * bin)} to ${clockTo((bi + 1) * bin)}`;
     const rows = [
       ["Activity", a ? `${activityName(a.activity)}${a.kind === "low" ? " (unsure)" : ""}` : "No estimate"],
       ["Room", rm?.room ? roomName(rm.room) : "Not placed"],
       ["Heart rate", hr != null ? `${Math.round(hr)} bpm` : "No reading"],
-      ["Steps that hour", num(perHour[Math.floor(m / 60)])],
+      [stepsLabel, num(bins[bi] || 0)],
     ];
-    showTip(`<strong>${clock(m)}</strong>${rows.map(([k, v]) => `<div class="tip-row"><span>${k}</span><span>${esc(v)}</span></div>`).join("")}`, e.clientX, e.clientY);
+    showTip(`<strong>${clock(m)}</strong>${rows.map(([k, v]) => `<div class="tip-row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}`, cx, cy);
   };
-  el.onpointerleave = () => { hideTip(); el.querySelector(".cross")?.setAttribute("visibility", "hidden"); };
+  /** the crosshair and readout at an x on the plot, as a pointer points there */
+  const pointAt = (b, px, cx, cy) => {
+    const m = Math.min(1439, Math.max(0, Math.floor(minuteAt(b, px))));
+    const inside = px >= b.L && px <= b.L + b.PW && m < shown;
+    showCross(b, px, inside);
+    if (inside) readout(m, cx, cy); else hideTip();
+  };
+
+  /** a stretch from two minutes: on 5 minutes from the whole day (a pixel is over a minute there), on the
+      minute when zoomed, at least MIN_SPAN long, inside the day */
+  const snap = span > 360 ? 5 : 1;
+  const stretch = (ma, mb) => {
+    let m0 = Math.round(Math.min(ma, mb) / snap) * snap, m1 = Math.round(Math.max(ma, mb) / snap) * snap;
+    if (m1 - m0 < MIN_SPAN) { m0 = Math.round((m0 + m1 - MIN_SPAN) / 2); m1 = m0 + MIN_SPAN; }
+    if (m0 < 0) { m1 -= m0; m0 = 0; }
+    if (m1 > 1440) { m0 -= m1 - 1440; m1 = 1440; }
+    return [m0, m1];
+  };
+  const zoomTo = ([m0, m1]) => {
+    if (m0 <= 0 && m1 >= 1440) { if (zoomed) onZoom(null); return; }
+    if (m0 !== v0 || m1 !== v1) onZoom([m0, m1]);
+  };
+
+  // ---- the pointer: hover reads a minute, a drag marks a stretch and zooms into it, a tap (touch) reads a minute
+  let drag = null;   // { px, m, id, moved } while the button or finger is down
+  el.__busy = () => drag != null;
+
+  el.onpointerdown = (e) => {
+    if (e.button !== 0 || !e.target.closest?.("svg")) return;
+    const b = box();
+    if (!b) return;
+    const px = e.clientX - b.r.left;
+    if (px < b.L || px > b.L + b.PW) return;
+    drag = { px, m: minuteAt(b, px), id: e.pointerId, moved: false };
+    el.setPointerCapture?.(e.pointerId);
+  };
+  el.onpointermove = (e) => {
+    const b = box();
+    if (!b) return;
+    const px = e.clientX - b.r.left;
+    if (!drag) { pointAt(b, px, e.clientX, e.clientY); return; }
+    if (!drag.moved && Math.abs(px - drag.px) < 6) return;
+    drag.moved = true;
+    const a = Math.max(b.L, Math.min(drag.px, px)), z = Math.min(b.L + b.PW, Math.max(drag.px, px));
+    const sel = b.svg.querySelector(".zoom-sel");
+    sel.setAttribute("x", a); sel.setAttribute("width", Math.max(0, z - a)); sel.setAttribute("visibility", "visible");
+    showCross(b, px, false);
+    const [m0, m1] = stretch(drag.m, minuteAt(b, px));
+    showTip(`<strong>${clock(m0)} to ${clockTo(m1)}</strong><div class="tip-row"><span>${esc(minutes(m1 - m0))}</span><span>Let go to zoom in</span></div>`, e.clientX, e.clientY);
+  };
+  const endDrag = (e, apply) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    try { el.releasePointerCapture?.(d.id); } catch { /* already released */ }
+    const b = box();
+    b?.svg.querySelector(".zoom-sel")?.setAttribute("visibility", "hidden");
+    hideTip();
+    if (apply && b && d.moved) { zoomTo(stretch(d.m, minuteAt(b, e.clientX - b.r.left))); return; }
+    if (apply && b && e.pointerType !== "mouse") pointAt(b, e.clientX - b.r.left, e.clientX, e.clientY);
+    onIdle();
+  };
+  el.onpointerup = (e) => endDrag(e, true);
+  el.onpointercancel = (e) => endDrag(e, false);
+  el.onpointerleave = () => {
+    if (drag) return;
+    hideTip();
+    el.querySelector(".cross")?.setAttribute("visibility", "hidden");
+  };
+  el.ondblclick = () => { if (zoomed) onZoom(null); };
+
+  // ---- the keyboard: arrows, Home and End move a minute along the view, + and − zoom around it, Escape
+  // shows the whole day
+  function keyCursor() {
+    const b = box();
+    if (!b) return;
+    const last = Math.max(v0, Math.min(v1, shown) - 1);
+    if (kbd.m == null || kbd.m < v0 || kbd.m > last) kbd.m = nowMin != null && nowMin >= v0 && nowMin <= v1 ? Math.max(v0, Math.min(last, nowMin - 1)) : Math.round((v0 + last) / 2);
+    const px = xAt(b, kbd.m + 0.5);
+    showCross(b, px, true);
+    readout(kbd.m, b.r.left + px, b.r.top + 24);
+  }
+  el.onfocus = () => { if (el.matches(":focus-visible")) keyCursor(); };
+  el.onblur = () => { hideTip(); el.querySelector(".cross")?.setAttribute("visibility", "hidden"); };
+  el.onkeydown = (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const last = Math.max(v0, Math.min(v1, shown) - 1);
+    const step = Math.max(1, Math.round(span / 48));
+    const m = kbd.m ?? Math.round((v0 + last) / 2);
+    const around = (s) => {   // zoom to a span of s minutes, keeping the minute at the same place
+      s = Math.max(MIN_SPAN, Math.min(1440, Math.round(s)));
+      const a = Math.max(0, Math.min(1440 - s, Math.round(m - ((m - v0) / span) * s)));
+      zoomTo([a, a + s]);
+    };
+    if (e.key === "ArrowLeft") kbd.m = Math.max(v0, m - step);
+    else if (e.key === "ArrowRight") kbd.m = Math.min(last, m + step);
+    else if (e.key === "Home") kbd.m = v0;
+    else if (e.key === "End") kbd.m = last;
+    else if (e.key === "+" || e.key === "=") { kbd.m = m; around(span / 2); }
+    else if (e.key === "-" || e.key === "_") { kbd.m = m; around(span * 2); }
+    else if (e.key === "Escape" && zoomed) onZoom(null);
+    else return;
+    e.preventDefault();
+    keyCursor();
+  };
 }
 
 function summary(res) {

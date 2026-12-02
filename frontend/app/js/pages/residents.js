@@ -12,11 +12,25 @@ import { icon } from "../icons.js";
 import { getState, getHistory, getLimits, getMetrics, getDay } from "../data.js";
 import { inboxItems, liveDate, residentDays, usual, routineHistory, routineToday } from "../model.js";
 import { renderInbox } from "../inbox.js";
-import { dayChart, barsChart, legendHtml, episodes } from "../charts.js";
+import { dayChart, barsChart, legendHtml, episodes, MIN_SPAN, clockTo } from "../charts.js";
 import { RESIDENTS, residentName, activityName, place, routineName, routineWindow, outcomeText } from "../words.js";
 
 const pick = (r) => (RESIDENTS.includes(r.parts[1]) ? r.parts[1] : "user1");
 const q = (d, sel) => d.root.querySelector(sel);
+
+/** the zoomed stretch of today's chart, from the address (?zoom=0800-1200), or null for the whole day */
+function zoomOf(d) {
+  const m = /^(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(d.params.get("zoom") || "");
+  if (!m) return null;
+  const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+  return a >= 0 && b <= 1440 && b - a >= MIN_SPAN ? [a, b] : null;
+}
+function setZoom(d, z) {
+  const v = z ? `${clockTo(z[0]).replace(":", "")}-${clockTo(z[1]).replace(":", "")}` : null;
+  replaceParams({ zoom: v });
+  if (v) d.params.set("zoom", v); else d.params.delete("zoom");
+  drawToday(d);
+}
 
 export async function render(root, { route, banner }) {
   const d = { root, banner, user: pick(route), params: route.params, daySeq: 0, dayAt: 0, refreshedAt: Date.now() };
@@ -86,7 +100,9 @@ async function refresh(d, { day = false, now = false } = {}) {
     if (d.dead) return;
     if (hi.status === "fulfilled") d.history = hi.value;
     if (me.status === "fulfilled") { d.metrics = me.value; d.metricsError = null; }
-    d.today = liveDate(d.state);
+    const day = liveDate(d.state);
+    if (day !== d.today && d.params.get("zoom")) { replaceParams({ zoom: null }); d.params.delete("zoom"); }
+    d.today = day;
     d.refreshedAt = Date.now();
     drawAll(d);
     if (withDay) await loadDay(d, true);
@@ -258,11 +274,16 @@ function jump(d, id) {
 function drawToday(d) {
   const el = q(d, "#today");
   if (!el) return;
+  if (q(d, "#day-chart")?.__busy?.()) { d.todayPending = true; return; }   // never redraw under a drag
+  d.todayPending = false;
   const view = d.params.get("today") === "list" ? "list" : "chart";
   const res = d.dayDate === d.today ? (d.dayAll?.residents || []).find((x) => x.user === d.user) : null;
   const nowMin = d.state.now ? localMinute(d.state.now) : null;
+  const zoom = d.state.now ? zoomOf(d) : null;
+  const span = zoom ? `${clock(zoom[0])} to ${clockTo(zoom[1])}` : `00:00 to ${clock(nowMin)}`;
   const head = `<div class="panel-head"><h2 class="panel-title" id="today-title">Today so far</h2>
-    ${d.state.now ? `<span class="panel-aside">00:00 to ${clock(nowMin)} · ${esc(longDay(d.state.now))}</span>` : ""}
+    ${d.state.now ? `<span class="panel-aside">${span} · ${esc(longDay(d.state.now))}</span>` : ""}
+    ${zoom ? `<button type="button" class="btn btn--ghost btn--small zoom-reset" data-whole-day data-key="t-whole">${icon("zoom-out")}Whole day</button>` : ""}
     <div class="seg view-switch" role="radiogroup" aria-label="Show today as">
       <button type="button" role="radio" aria-checked="${view === "chart"}" data-today="chart" data-key="t-chart">Chart</button>
       <button type="button" role="radio" aria-checked="${view === "list"}" data-today="list" data-key="t-list">List</button></div></div>`;
@@ -272,20 +293,31 @@ function drawToday(d) {
   else if (d.dayDate !== d.today) body = `<div class="skeleton skeleton--chart"></div>`;
   else if (!res || !(res.activity || []).length) body = `<div class="empty"><div class="empty-title">Nothing estimated today yet</div><p>The timeline fills in once the twin has read 2 hours of sensor data from the home.</p></div>`;
   else if (view === "list") {
-    const rows = episodes(res, 5);
-    body = `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Activity</th><th scope="col" class="num">For</th></tr></thead><tbody>${rows.map((e) =>
-      `<tr><td class="tabular">${clock(e.from)}</td><td class="tabular">${clock(e.to)}</td><td>${esc(activityName(e.activity))}${e.low ? ' <span class="badge">unsure</span>' : ""}</td><td class="num">${esc(minutes(e.to - e.from))}</td></tr>`).join("")}</tbody></table></div>
-      <p class="note">Activities of 5 minutes or more. Shorter ones show in the chart.</p>`;
+    const rows = episodes(res, 5).filter((e) => !zoom || (e.to > zoom[0] && e.from < zoom[1]));
+    body = rows.length ? `<div class="table-wrap"><table class="table"><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Activity</th><th scope="col" class="num">For</th></tr></thead><tbody>${rows.map((e) =>
+      `<tr><td class="tabular">${clock(e.from)}</td><td class="tabular">${clock(e.to)}</td><td>${esc(activityName(e.activity))}${e.low ? ' <span class="badge">unsure</span>' : ""}</td><td class="num">${esc(minutes(e.to - e.from))}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty"><div class="empty-title">No activity of 5 minutes or more from ${span}</div><p>Choose Whole day to see all of today.</p></div>`;
+    body += `<p class="note">Activities of 5 minutes or more${zoom ? ` that overlap ${span}` : ""}. Shorter ones show in the chart.</p>`;
   } else {
-    body = `${legendHtml()}<div class="chart" id="day-chart" data-v="${d.user}-${d.dayAt}"></div>
-      <p class="note">Room from the wristband's Bluetooth, heart rate and steps from the wristband. The dashed line is now. Point at the chart to read a minute.</p>`;
+    body = `${legendHtml()}<div class="chart day-chart" id="day-chart" data-v="${d.user}-${d.dayAt}" data-key="day-chart" tabindex="0" role="group" aria-label="Today, minute by minute" aria-describedby="day-chart-help"></div>
+      <p class="note" id="day-chart-help">Room from the wristband's Bluetooth, heart rate and steps from the wristband. The dashed line is now. Point at the chart to read a minute, and drag across it to zoom in. On the keyboard: the arrows, + and − to zoom, Escape for the whole day.</p>`;
   }
   if (!patch(el, head + body)) return;
   if (d.dayError) bindRetry(el, () => loadDay(d, true));
-  if (res && view === "chart" && q(d, "#day-chart")) dayChart(q(d, "#day-chart"), res, { nowMin: d.dayAll?.live ? nowMin : null });
+  const chart = q(d, "#day-chart");
+  if (res && view === "chart" && chart) {
+    dayChart(chart, res, {
+      nowMin: d.dayAll?.live ? nowMin : null,
+      zoom,
+      onZoom: (z) => setZoom(d, z),
+      onIdle: () => { if (d.todayPending) drawToday(d); },
+    });
+  }
   $$("[data-today]", el).forEach((b) => {
     b.onclick = () => { replaceParams({ today: b.dataset.today === "chart" ? null : b.dataset.today }); d.params.set("today", b.dataset.today); drawToday(d); };
   });
+  const whole = q(d, "[data-whole-day]");
+  if (whole) whole.onclick = () => { setZoom(d, null); (q(d, "#day-chart") || q(d, '[data-today][aria-checked="true"]'))?.focus({ preventScroll: true }); };
 }
 
 const METRICS = [

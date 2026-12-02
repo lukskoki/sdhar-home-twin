@@ -118,6 +118,9 @@
 .chart .dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
 .chart .lane-label { font-size: 12px; font-weight: 600; fill: var(--muted); }
 .chart .hit { fill: transparent; cursor: crosshair; }
+.chart .zoom-sel { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent-line); stroke-width: 1; pointer-events: none; }
+.panel-head .zoom-reset { margin-block: -8px; }   /* the head keeps its height when the button comes and goes */
+.day-chart { user-select: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom; border-radius: 4px; }
 .chart-grow { transform-origin: bottom; animation: t-grow-y var(--dur-slow) var(--ease-out); transform-box: fill-box; }
 
 .g-sleep { fill: var(--g-sleep); background: var(--g-sleep); } .g-food { fill: var(--g-food); background: var(--g-food); }

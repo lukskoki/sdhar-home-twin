@@ -20,13 +20,14 @@ and the sign-in page says so.
 
 | Page | Address | What it shows |
 | --- | --- | --- |
-| Residents | `#/residents/user1` | The alerts on the left (open, watched now, earlier) and one resident's page beside them, with a Resident 1 / Resident 2 switch: what they do now and where, four numbers (sleep last night, meals today, time out of the home, steps), today minute by minute (activity, room, heart rate, steps), the last 12 days against their usual, the routines the twin watches and their alerts |
+| Residents | `#/residents/user1` | The alerts on the left (open, watched now, earlier) and one resident's page beside them, with a Resident 1 / Resident 2 switch: what they do now and where, four numbers (sleep last night, meals today, time out of the home, steps), today minute by minute (activity, room, heart rate, steps; drag across it to zoom into a stretch, down to 10 minutes, and Whole day or a double-click to go back), the last 12 days against their usual, the routines the twin watches and their alerts |
 | Alerts | `#/alerts/<id>` | The same list, and the chosen alert: what happened in words, what to check (only while it is open), its window with what the twin saw, how it ended, and the resident or room now |
 | Home and sensors | `#/home` | The wristbands and every sensor by room: last report, value, and the limit after which it counts as silent |
 | Validation | `#/validation` | **Evaluation only**: accuracy per day against the dataset's labels, the care numbers from labels and from the twin, what the twin confuses, and time out of the home. Days with under 12 hours of labels are left out and named |
 
-The resident, the filter of the list and the chart or table views are in the address, so a link or
-a reload opens the same view.
+The resident, the filter of the list, the chart or table views and the zoomed stretch of today's chart
+(`?zoom=0800-1200`, kept when switching resident) are in the address, so a link or a reload opens the
+same view.
 
 ## Data
 
