@@ -1,5 +1,5 @@
-"""More of one resident's local day minute by minute (GET /api/day?detail=1), for the dashboard
-concepts in frontend/concepts/: where in the home they were, their heart rate and their step count.
+"""More of one resident's local day minute by minute (GET /api/day?detail=1), for the care portal
+in frontend/app/: where in the home they were, their heart rate and their step count.
 
 Pure, like timeline.day, and read the same way (metrics.whereabouts), so a room lane and the
 timeline's out-of-home lane of the same day agree:

@@ -1,0 +1,136 @@
+/* Tokens: every colour, size, radius, shadow and timing the app uses (ux-ui-rules.md, sections 4 to 9).
+   Light on :root, dark on :root[data-theme='dark']. Components use var(--token) only.
+   Contrast ratios (WCAG) are noted beside the text tokens: page / surface / surface-2 / surface-hover. */
+
+@font-face {
+  font-family: "Inter";
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces and lines */
+  --page: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f7f8fa;
+  --surface-hover: #eef0f3;
+  --surface-sunken: #f1f3f5;
+  --scrim: rgb(17 24 39 / 0.32);
+  --line: #e2e5ea;
+  --line-strong: #8c95a3;          /* 3.02 on surface */
+  --line-stronger: #6b7483;
+
+  /* Text */
+  --ink: #111827;                  /* 16.1 / 17.7 / 16.7 / 15.5 */
+  --text: #1f2937;                 /* 13.3 / 14.7 / 13.8 / 12.9 */
+  --muted: #5a6372;                /* 5.5 / 6.1 / 5.7 / 5.3 */
+  --faint: #98a1ad;                /* 2.4 to 2.6: never for anything a person must read */
+
+  /* Accent: the one brand colour */
+  --accent: #4f46e5;               /* on-accent on it 6.3 */
+  --accent-hover: #4338ca;         /* on-accent on it 7.9 */
+  --accent-text: #4338ca;          /* 7.2 / 7.9 / 7.4 / 6.9; 7.0 on accent-tint */
+  --accent-tint: #eef0ff;
+  --accent-tint-2: #f5f6ff;
+  --accent-line: #c3c6fb;
+  --accent-ink: #3730a3;           /* 8.8 on accent-tint */
+  --on-accent: #ffffff;
+  --focus: #4f46e5;                /* 5.7 / 6.3 */
+
+  /* Charts: numbers drawn */
+  --chart: #0f7c93;                /* 4.9 on surface */
+  --chart-current: #374151;
+  --chart-track: #e5e8ec;
+  --bar-neutral: #c4cad3;
+
+  /* Status: only for status, always with a word or an icon */
+  --ok-bg: #e8f5ec;  --ok-text: #1d6b38;  --ok-line: #a8d9b8;                    /* text on bg 5.8 */
+  --warn-bg: #fdf3dc; --warn-text: #8a5200; --warn-line: #efcb7e; --warn-dash: #d79b2c; /* 5.8 */
+  --bad-bg: #fdeceb; --bad-bg-2: #fad7d4; --bad-text: #b42318; --bad-line: #f1b2ab;   /* 5.8 */
+  --neutral-bg: #eef0f3; --neutral-text: #4b5463;                                    /* 6.7 */
+
+  /* Categories: activity groups (validated with the dataviz palette checks, light) */
+  --g-sleep: #3663e2; --g-food: #912c06; --g-hygiene: #20af9a; --g-housework: #bb7a00;
+  --g-medication: #85058e; --g-leisure: #9acb20; --g-work: #a394fe; --g-out-home: #666e79;
+  --g-other: #d1d1d1;
+
+  /* Shadows: only on what floats */
+  --shadow-1: 0 1px 2px rgb(17 24 39 / 0.06);
+  --shadow-2: 0 6px 18px rgb(17 24 39 / 0.10);
+  --shadow-3: 0 20px 48px rgb(17 24 39 / 0.18);
+  --shadow-button: 0 1px 0 rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.12);
+
+  /* Type */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-xs: 11.5px; --fs-caption: 12px; --fs-sm: 12.5px; --fs-small: 13px; --fs-md: 14px;
+  --fs-lg: 16px; --fs-xl: 22px; --fs-kpi: 26px; --fs-2xl: 30px;
+
+  /* Shape and space */
+  --r-panel: 10px; --r-control: 8px; --r-inner: 5px; --r-pill: 999px; --r-dialog: 14px;
+  --gap-section: 20px; --pad-panel: 20px 22px; --gap-panel: 14px;
+  --sidebar: 232px; --side-column: 372px; --content-max: 1240px;
+
+  /* Motion */
+  --dur-instant: 90ms; --dur-fast: 140ms; --dur: 200ms; --dur-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-anticipate: cubic-bezier(0.36, 0, 0.66, -0.56);
+
+  /* Layers */
+  --z-sticky: 20; --z-phone-menu: 40; --z-overlay: 50; --z-float: 60; --z-skip: 100;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #0d1015;
+  --surface: #161a20;
+  --surface-2: #1b2027;
+  --surface-hover: #222831;
+  --surface-sunken: #11151a;
+  --scrim: rgb(0 0 0 / 0.55);
+  --line: #2a3039;
+  --line-strong: #5d6878;          /* 3.09 on surface */
+  --line-stronger: #7b8696;
+
+  --ink: #f2f4f7;                  /* 17.3 / 15.9 / 14.9 / 13.5 */
+  --text: #dfe3e9;                 /* 14.8 / 13.6 / 12.7 / 11.5 */
+  --muted: #9ba5b3;                /* 7.7 / 7.0 / 6.6 / 6.0 */
+  --faint: #6b7584;                /* 3.2 to 4.1: never for anything a person must read */
+
+  --accent: #4f46e5;               /* on-accent on it 6.3 */
+  --accent-hover: #5b55e8;         /* on-accent on it 5.4 */
+  --accent-text: #a5b4fc;          /* 9.6 / 8.8 / 8.2 / 7.4; 6.9 on accent-tint */
+  --accent-tint: #272c43;
+  --accent-tint-2: #1f2333;
+  --accent-line: #4a4fb0;
+  --accent-ink: #c7d0fe;           /* 9.1 on accent-tint */
+  --on-accent: #ffffff;
+  --focus: #a5b4fc;                /* 9.6 / 8.8 */
+
+  --chart: #3fb6cc;                /* 7.3 on surface */
+  --chart-current: #c9d1db;
+  --chart-track: #262c35;
+  --bar-neutral: #4a5361;
+
+  --ok-bg: #11291b;  --ok-text: #7ad69a;  --ok-line: #24573a;                     /* 8.8 */
+  --warn-bg: #2b2110; --warn-text: #f2c36b; --warn-line: #5e4718; --warn-dash: #b8862b; /* 9.6 */
+  --bad-bg: #331716; --bad-bg-2: #4a1f1d; --bad-text: #ff9c94; --bad-line: #6e2b27;   /* 8.2 */
+  --neutral-bg: #252b34; --neutral-text: #b8c0cc;                                    /* 7.8 */
+
+  /* activity groups, dark steps (validated against the dark surface) */
+  --g-sleep: #2055cf; --g-food: #d63900; --g-hygiene: #0bb68e; --g-housework: #c6912d;
+  --g-medication: #f14ecd; --g-leisure: #098239; --g-work: #9986fe; --g-out-home: #727e90;
+  --g-other: #4d4d4d;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
+  --shadow-2: 0 6px 18px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 20px 48px rgb(0 0 0 / 0.60);
+}
