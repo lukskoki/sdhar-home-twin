@@ -1,0 +1,845 @@
+{
+  "learned_on_days": [
+    1,
+    40
+  ],
+  "made_by": "python -m backend.baselines",
+  "not_detected_s": 1000.0,
+  "not_detected_rule": "valley of the BLE gap histogram (2 log bins per decade, residents pooled)",
+  "sleep_cap_s": {
+    "user1": 41552.7,
+    "user2": 43351.6
+  },
+  "sleep_cap_rule": "longest labelled SLEEP episode (consecutive SLEEP labels joined; intervals cut at 14 h, gaps in the labelling, left out)",
+  "routine_rules": {
+    "activities": [
+      "EAT",
+      "TAKE MEDS"
+    ],
+    "bin_min": 60,
+    "min_support": 0.5,
+    "min_monitorable_share": 0.5,
+    "percentiles": [
+      10,
+      90
+    ],
+    "relevant_room_coverage": 0.9,
+    "seen_min_minutes": {
+      "EAT": 5,
+      "TAKE MEDS": 1
+    },
+    "timezone": "Europe/Madrid"
+  },
+  "routines": [
+    {
+      "id": "user1-eat-1",
+      "user": "user1",
+      "activity": "EAT",
+      "cluster_start_min": 300,
+      "cluster_end_min": 420,
+      "starts": 25,
+      "occurrences": 25,
+      "evaluable_days": 39,
+      "support": 0.641,
+      "monitorable_share": 0.24,
+      "monitored": false,
+      "monitored_reason": "not monitored: too short to confirm: only 24% of occurrences last >= 5 labelled EAT min (median 3 min, IQR 3-4)",
+      "window_start_min": 356.3,
+      "window_end_min": 359.4,
+      "width_min": 3.0,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "living_room",
+          "share": 0.401
+        },
+        {
+          "room": "kitchen",
+          "share": 0.322
+        },
+        {
+          "room": "bedroom",
+          "share": 0.135
+        },
+        {
+          "room": "hallway",
+          "share": 0.095
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "25 of 39 training days have a labelled EAT start in 05:00-07:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-eat-2",
+      "user": "user1",
+      "activity": "EAT",
+      "cluster_start_min": 480,
+      "cluster_end_min": 540,
+      "starts": 1,
+      "occurrences": 1,
+      "evaluable_days": 39,
+      "support": 0.026,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 3% < 50%",
+      "window_start_min": 524.2,
+      "window_end_min": 524.2,
+      "width_min": 0.0,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "living_room",
+          "share": 0.401
+        },
+        {
+          "room": "kitchen",
+          "share": 0.322
+        },
+        {
+          "room": "bedroom",
+          "share": 0.135
+        },
+        {
+          "room": "hallway",
+          "share": 0.095
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "1 of 39 training days have a labelled EAT start in 08:00-09:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-eat-3",
+      "user": "user1",
+      "activity": "EAT",
+      "cluster_start_min": 660,
+      "cluster_end_min": 780,
+      "starts": 9,
+      "occurrences": 9,
+      "evaluable_days": 39,
+      "support": 0.231,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 23% < 50%",
+      "window_start_min": 675.0,
+      "window_end_min": 721.6,
+      "width_min": 46.5,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "living_room",
+          "share": 0.401
+        },
+        {
+          "room": "kitchen",
+          "share": 0.322
+        },
+        {
+          "room": "bedroom",
+          "share": 0.135
+        },
+        {
+          "room": "hallway",
+          "share": 0.095
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "9 of 39 training days have a labelled EAT start in 11:00-13:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "cluster_start_min": 840,
+      "cluster_end_min": 960,
+      "starts": 29,
+      "occurrences": 28,
+      "evaluable_days": 39,
+      "support": 0.718,
+      "monitorable_share": 1.0,
+      "monitored": true,
+      "monitored_reason": "monitored: support 72% >= 50%; long enough to confirm: 100% of occurrences last >= 5 labelled EAT min (median 34 min, IQR 28-37)",
+      "window_start_min": 896.0,
+      "window_end_min": 927.5,
+      "width_min": 31.5,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "living_room",
+          "share": 0.401
+        },
+        {
+          "room": "kitchen",
+          "share": 0.322
+        },
+        {
+          "room": "bedroom",
+          "share": 0.135
+        },
+        {
+          "room": "hallway",
+          "share": 0.095
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "28 of 39 training days have a labelled EAT start in 14:00-16:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "cluster_start_min": 1260,
+      "cluster_end_min": 0,
+      "starts": 32,
+      "occurrences": 32,
+      "evaluable_days": 39,
+      "support": 0.821,
+      "monitorable_share": 1.0,
+      "monitored": true,
+      "monitored_reason": "monitored: support 82% >= 50%; long enough to confirm: 100% of occurrences last >= 5 labelled EAT min (median 35.5 min, IQR 30-44)",
+      "window_start_min": 1286.1,
+      "window_end_min": 1362.5,
+      "width_min": 76.3,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "living_room",
+          "share": 0.401
+        },
+        {
+          "room": "kitchen",
+          "share": 0.322
+        },
+        {
+          "room": "bedroom",
+          "share": 0.135
+        },
+        {
+          "room": "hallway",
+          "share": 0.095
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "32 of 39 training days have a labelled EAT start in 21:00-00:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-take-meds-1",
+      "user": "user1",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 360,
+      "cluster_end_min": 420,
+      "starts": 5,
+      "occurrences": 5,
+      "evaluable_days": 39,
+      "support": 0.128,
+      "monitorable_share": 0.8,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 13% < 50%",
+      "window_start_min": 366.0,
+      "window_end_min": 374.7,
+      "width_min": 8.8,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.75
+        },
+        {
+          "room": "kitchen",
+          "share": 0.111
+        },
+        {
+          "room": "bedroom",
+          "share": 0.111
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "l1",
+        "l2",
+        "m1",
+        "m3",
+        "m6",
+        "p2",
+        "th1",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v9"
+      ],
+      "evidence": "5 of 39 training days have a labelled TAKE MEDS start in 06:00-07:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-take-meds-2",
+      "user": "user1",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 660,
+      "cluster_end_min": 720,
+      "starts": 2,
+      "occurrences": 2,
+      "evaluable_days": 39,
+      "support": 0.051,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 5% < 50%",
+      "window_start_min": 687.2,
+      "window_end_min": 697.1,
+      "width_min": 9.9,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.75
+        },
+        {
+          "room": "kitchen",
+          "share": 0.111
+        },
+        {
+          "room": "bedroom",
+          "share": 0.111
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "l1",
+        "l2",
+        "m1",
+        "m3",
+        "m6",
+        "p2",
+        "th1",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v9"
+      ],
+      "evidence": "2 of 39 training days have a labelled TAKE MEDS start in 11:00-12:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-take-meds-3",
+      "user": "user1",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 840,
+      "cluster_end_min": 960,
+      "starts": 5,
+      "occurrences": 5,
+      "evaluable_days": 39,
+      "support": 0.128,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 13% < 50%",
+      "window_start_min": 880.8,
+      "window_end_min": 941.8,
+      "width_min": 61.0,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.75
+        },
+        {
+          "room": "kitchen",
+          "share": 0.111
+        },
+        {
+          "room": "bedroom",
+          "share": 0.111
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "l1",
+        "l2",
+        "m1",
+        "m3",
+        "m6",
+        "p2",
+        "th1",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v9"
+      ],
+      "evidence": "5 of 39 training days have a labelled TAKE MEDS start in 14:00-16:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user1-take-meds-4",
+      "user": "user1",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 1200,
+      "cluster_end_min": 120,
+      "starts": 10,
+      "occurrences": 9,
+      "evaluable_days": 39,
+      "support": 0.231,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 23% < 50%",
+      "window_start_min": 1234.8,
+      "window_end_min": 11.1,
+      "width_min": 216.3,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.75
+        },
+        {
+          "room": "kitchen",
+          "share": 0.111
+        },
+        {
+          "room": "bedroom",
+          "share": 0.111
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c2",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "l1",
+        "l2",
+        "m1",
+        "m3",
+        "m6",
+        "p2",
+        "th1",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v9"
+      ],
+      "evidence": "9 of 39 training days have a labelled TAKE MEDS start in 20:00-02:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "cluster_start_min": 480,
+      "cluster_end_min": 780,
+      "starts": 31,
+      "occurrences": 31,
+      "evaluable_days": 39,
+      "support": 0.795,
+      "monitorable_share": 0.903,
+      "monitored": true,
+      "monitored_reason": "monitored: support 79% >= 50%; long enough to confirm: 90% of occurrences last >= 5 labelled EAT min (median 12 min, IQR 8-28)",
+      "window_start_min": 488.6,
+      "window_end_min": 713.4,
+      "width_min": 224.8,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "bedroom",
+          "share": 0.347
+        },
+        {
+          "room": "kitchen",
+          "share": 0.244
+        },
+        {
+          "room": "hallway",
+          "share": 0.21
+        },
+        {
+          "room": "living_room",
+          "share": 0.162
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "31 of 39 training days have a labelled EAT start in 08:00-13:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user2-eat-2",
+      "user": "user2",
+      "activity": "EAT",
+      "cluster_start_min": 840,
+      "cluster_end_min": 960,
+      "starts": 16,
+      "occurrences": 16,
+      "evaluable_days": 39,
+      "support": 0.41,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 41% < 50%",
+      "window_start_min": 895.9,
+      "window_end_min": 927.0,
+      "width_min": 31.1,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "bedroom",
+          "share": 0.347
+        },
+        {
+          "room": "kitchen",
+          "share": 0.244
+        },
+        {
+          "room": "hallway",
+          "share": 0.21
+        },
+        {
+          "room": "living_room",
+          "share": 0.162
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "16 of 39 training days have a labelled EAT start in 14:00-16:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "cluster_start_min": 1260,
+      "cluster_end_min": 0,
+      "starts": 25,
+      "occurrences": 25,
+      "evaluable_days": 39,
+      "support": 0.641,
+      "monitorable_share": 1.0,
+      "monitored": true,
+      "monitored_reason": "monitored: support 64% >= 50%; long enough to confirm: 100% of occurrences last >= 5 labelled EAT min (median 41 min, IQR 32-42)",
+      "window_start_min": 1288.8,
+      "window_end_min": 1355.2,
+      "width_min": 66.4,
+      "seen_min_minutes": 5,
+      "relevant_rooms": [
+        {
+          "room": "bedroom",
+          "share": 0.347
+        },
+        {
+          "room": "kitchen",
+          "share": 0.244
+        },
+        {
+          "room": "hallway",
+          "share": 0.21
+        },
+        {
+          "room": "living_room",
+          "share": 0.162
+        }
+      ],
+      "relevant_sensors": [
+        "c1",
+        "c3",
+        "c4",
+        "c5",
+        "c6",
+        "c7",
+        "c8",
+        "l2",
+        "m3",
+        "m4",
+        "m5",
+        "m6",
+        "m7",
+        "m8",
+        "p1",
+        "p2",
+        "th2",
+        "v1",
+        "v10",
+        "v11",
+        "v2",
+        "v3",
+        "v4",
+        "v6",
+        "v7",
+        "v8",
+        "v9"
+      ],
+      "evidence": "25 of 39 training days have a labelled EAT start in 21:00-00:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user2-take-meds-1",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 300,
+      "cluster_end_min": 360,
+      "starts": 1,
+      "occurrences": 1,
+      "evaluable_days": 39,
+      "support": 0.026,
+      "monitorable_share": 1.0,
+      "monitored": false,
+      "monitored_reason": "not monitored: support 3% < 50%",
+      "window_start_min": 354.9,
+      "window_end_min": 354.9,
+      "width_min": 0.0,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.968
+        }
+      ],
+      "relevant_sensors": [
+        "c2",
+        "l1",
+        "m1",
+        "th1"
+      ],
+      "evidence": "1 of 39 training days have a labelled TAKE MEDS start in 05:00-06:00 local; window = P10-P90 of the first start per day"
+    },
+    {
+      "id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "cluster_start_min": 1320,
+      "cluster_end_min": 240,
+      "starts": 30,
+      "occurrences": 30,
+      "evaluable_days": 39,
+      "support": 0.769,
+      "monitorable_share": 0.867,
+      "monitored": true,
+      "monitored_reason": "monitored: support 77% >= 50%; long enough to confirm: 87% of occurrences last >= 1 labelled TAKE MEDS min (median 1 min, IQR 1-1)",
+      "window_start_min": 1371.4,
+      "window_end_min": 102.3,
+      "width_min": 170.9,
+      "seen_min_minutes": 1,
+      "relevant_rooms": [
+        {
+          "room": "bathroom",
+          "share": 0.968
+        }
+      ],
+      "relevant_sensors": [
+        "c2",
+        "l1",
+        "m1",
+        "th1"
+      ],
+      "evidence": "30 of 39 training days have a labelled TAKE MEDS start in 22:00-04:00 local; window = P10-P90 of the first start per day"
+    }
+  ]
+}

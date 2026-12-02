@@ -17,7 +17,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 | `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
-| backend, frontend | the twin's state and views | | | to be added |
+| `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | done (5 slices) |
 
 ## Quick start
 
@@ -33,13 +33,16 @@ seconds.
 
 | To | Do |
 | --- | --- |
+| see the twin's dashboard | open http://localhost:8020 |
 | see what each resident is doing now | open http://localhost:8010/activity |
 | try the model's HTTP API | open http://localhost:8010/docs |
 | watch the estimates arrive | `docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'` |
 | watch everything on the broker | `docker compose exec broker mosquitto_sub -v -t 'home/#'` |
+| watch the twin's output (state, health, alerts) | `docker compose exec broker mosquitto_sub -v -t 'home/twin/#'` |
 | jump to day 53 | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"seek","day":53}'` |
 | play faster | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"speed","value":600}'` |
 | check that the replay and the model work | `docker compose run --rm smoke` (about 30 s, ends with `2880 of 2880`) |
+| check the whole stack through the twin | `docker compose run --rm e2e` (about 1 min, ends with `7 of 7 checks passed`) |
 | stop | `docker compose down` (the data stays in the volume) |
 
 ## Replay
@@ -79,6 +82,9 @@ UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
 | `home/residents/{user}/bpm`, `home/residents/{user}/steps` | replay | no | wristband readings |
 | `home/residents/{user}/true_activity` | replay | yes | the dataset's label, for validation only |
 | `home/residents/{user}/activity` | ml | yes | the model's estimate |
+| `home/twin/residents/{user}/state`, `home/twin/health` | backend | yes | what the twin knows about each resident, data quality |
+| `home/twin/alerts`, `home/twin/alerts/active` | backend | no, yes | alert events, the active alerts |
+| `home/twin/metrics/{user}/{date}` | backend | yes | a day's care metrics, each with source, provenance and unobserved share |
 
 Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
 are in [docs/mqtt.md](docs/mqtt.md).
@@ -106,8 +112,14 @@ ml/                    the activity model: training pipeline, model service, Doc
   reports/, figures/   how the model was chosen: comparison tables and charts
   tests/               unit tests and the replay -> model chain
   README.md            the ML pipeline: data, features, experiments, training
+backend/               the twin: state and rules (twin/), store, service, API, Dockerfile, tests/
+frontend/              the dashboard the backend serves (static HTML/JS, Chart.js vendored, no build step)
 common/                shared by replay and ml: dataset preparation (data.py), sensors.yaml,
                        paths and names (schema.py), MQTT topics and messages (bus.py)
 ```
 
-Tests: `python -m pytest ml/tests replay/tests` (the Python setup is in [ml/README.md](ml/README.md)).
+Offline tasks of the backend (baselines, evaluating the alert rules on the validation days): `Makefile`,
+explained in [docs/backend.md](docs/backend.md#evaluating-the-alert-rules).
+
+Tests: `python -m pytest ml/tests replay/tests backend/tests` (the Python setup is in [ml/README.md](ml/README.md);
+the backend's in [docs/backend.md](docs/backend.md)).

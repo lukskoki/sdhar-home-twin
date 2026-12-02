@@ -1,0 +1,66 @@
+# Backend-only settings: conditions the activity model does not judge and that have no learned
+# value. Every limit the model also judges is read from ml/model/meta.json (backend/twin/limits.py);
+# limits learned from training days 1-40 are in baselines.json (python -m backend.baselines).
+
+hall_rule:
+  # "Not detected" right after this room reads as "likely out": the street door (c8) is in the
+  # hallway (common/sensors.yaml). Ported from the old shadow's hall rule (there: pasillo).
+  exit_room: hallway
+
+# The usual windows of meals and medication (python -m backend.baselines learns them from days 1-40).
+# The rules of the old shadow, decided at its M6 planning and confirmed for this twin (D1).
+routines:
+  activities: ["EAT", "TAKE MEDS"]
+  bin_min: 60                 # circular histogram of local start times; clusters split at empty bins
+  min_support: 0.5            # monitored only if it occurs on >= 50 % of the evaluable training days
+  # ... and only if on >= 50 % of those occurrences the labelled activity meets the seen rule below:
+  # an activity usually shorter than the seen rule can never be confirmed (decided on days 1-40).
+  min_monitorable_share: 0.5
+  percentiles: [10, 90]       # the window = P10-P90 of the first start per day
+  relevant_room_coverage: 0.9 # relevant rooms cover >= 90 % of the activity's labelled minutes
+  # Seen rule: minutes the model shows the activity (status ok) between window start and deadline.
+  # EAT 5 (a labelled meal lasts 30 min in the median; filters single stray minutes), TAKE MEDS 1 (a
+  # labelled dose lasts 0.9 min in the median). The same number of minutes of unobserved time suppresses.
+  seen_min_minutes: {"EAT": 5, "TAKE MEDS": 1}
+
+alerts:
+  grace_s: 3600               # deadline = window end + 60 min (old shadow)
+  # An occurrence is judged once the model's estimates have reached its deadline. Without estimates
+  # for this long after the deadline (the model is down), it is judged on what arrived, and the
+  # missing minutes count as unobserved.
+  estimate_wait_s: 7200
+
+# The daily care metrics (backend/twin/metrics.py). Not alert rules: they do not change the rules version.
+metrics:
+  # A BLE room counts as entered only after BLE has placed the resident there for 60 s without a break,
+  # and as left only after 60 s elsewhere (D7): a 30-second flicker into the bathroom is not a visit.
+  room_debounce_s: 60
+  # The night of date D is 20:00 (D-1) to 10:00 (D) local time, so it belongs to the morning's date (D5).
+  night_start_hour: 20
+  night_end_hour: 10
+  # Sleep: runs of SLEEP minutes (status ok). A run is broken only by more than this many minutes the
+  # model shows as something else; minutes it is unsure about (or has no estimate for) do not break it.
+  sleep_merge_gap_min: 10
+  # A run counts as night sleep from this many SLEEP minutes on (filters a doze on the sofa).
+  sleep_min_run_min: 30
+  # Onset and final wake-up count as observed only if the model gave a sure estimate (status ok) of
+  # something other than SLEEP within this many minutes before onset / after wake-up. Otherwise the
+  # night is "not computable", never 0. Why: without it, a recording that starts (or a stretch of
+  # unsure estimates that ends) while the resident is asleep would report them falling asleep at that
+  # moment, e.g. 00:00 after a seek. 30 min is short enough that a real onset after a sure evening
+  # activity (watching TV, using the bathroom) is still found, and long enough to bridge the model's
+  # brief unsure minutes around the transition.
+  sleep_edge_lookback_min: 30
+  # Meals: EAT minutes (status ok), merged across up to 15 minutes of something else; an episode needs
+  # 5 EAT minutes, the alerts' seen rule.
+  meal_merge_gap_min: 15
+  meal_min_minutes: 5
+  # Doses: TAKE MEDS minutes, merged across up to 5 minutes; one minute is a dose (the seen rule).
+  meds_merge_gap_min: 5
+  meds_min_minutes: 1
+  # How often (simulated minutes) the service recomputes the days it is recording.
+  refresh_every_min: 30
+
+service:
+  # The dashboard gets at most this many state pushes per real second over the WebSocket.
+  ws_pushes_per_s: 2

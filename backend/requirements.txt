@@ -1,0 +1,9 @@
+# What the backend service needs at run time; backend/Dockerfile installs exactly these.
+# (common/ imports pandas and PyYAML.) python -m backend.baselines also needs pyarrow and the dataset.
+numpy==2.5.5
+pandas==3.1.1
+PyYAML==6.0.3
+fastapi==0.165.0
+uvicorn==0.54.0
+websockets==17.4          # the dashboard's /ws: plain uvicorn has no WebSocket support
+paho-mqtt==2.2.0

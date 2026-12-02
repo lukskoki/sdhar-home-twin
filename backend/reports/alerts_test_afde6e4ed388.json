@@ -1,0 +1,3384 @@
+{
+  "days": [
+    48,
+    62
+  ],
+  "rules_version": "afde6e4ed388",
+  "summary": {
+    "user1-eat-4": {
+      "windows": 15,
+      "confirmed": 10,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 5,
+      "suppressed_by": {
+        "not detected (likely out)": 5
+      },
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user1-eat-5": {
+      "windows": 15,
+      "confirmed": 13,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 2,
+      "suppressed_by": {
+        "not detected (likely out)": 2
+      },
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user2-eat-1": {
+      "windows": 15,
+      "confirmed": 6,
+      "confirmed_but_not_happened": 1,
+      "suppressed": 6,
+      "suppressed_by": {
+        "not detected (likely out)": 6
+      },
+      "raised_normal": 0,
+      "raised_low": 3,
+      "false_alerts": 0,
+      "correct_alerts": 3,
+      "misses_at_home": 1
+    },
+    "user2-eat-3": {
+      "windows": 15,
+      "confirmed": 10,
+      "confirmed_but_not_happened": 2,
+      "suppressed": 5,
+      "suppressed_by": {
+        "not detected (likely out)": 5
+      },
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user2-take-meds-2": {
+      "windows": 14,
+      "confirmed": 5,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 3,
+      "suppressed_by": {
+        "not detected (likely out)": 3
+      },
+      "raised_normal": 0,
+      "raised_low": 6,
+      "false_alerts": 2,
+      "correct_alerts": 4,
+      "misses_at_home": 0
+    },
+    "all": {
+      "windows": 74,
+      "confirmed": 44,
+      "confirmed_but_not_happened": 3,
+      "suppressed": 21,
+      "suppressed_by": {
+        "not detected (likely out)": 21
+      },
+      "raised_normal": 0,
+      "raised_low": 9,
+      "false_alerts": 2,
+      "correct_alerts": 7,
+      "misses_at_home": 1
+    }
+  },
+  "looked_at_before": [
+    48,
+    52
+  ],
+  "looked_at_note": "**Days 48-52 were looked at before this evaluation.** During slice S2 (30 Nov 2026), before alert-rule decisions were restricted to the validation days 41-47, days 48-52 were played at 3600x and every judged window was compared with the labels (12 confirmed, 17 suppressed, 2 raised; the 13 June medication notice for user2 was a false alert: the labels show the dose was taken). That look shaped choice 2 of S2 (minutes the model is unsure about lower an alert's confidence and never suppress it), which was then kept on principle and checked on days 41-47. So days 48-52 are not untouched for these rules; days 53-62 are. The summary below is given for 48-62 and for 53-62 alone.",
+  "untouched_days": [
+    53,
+    62
+  ],
+  "untouched_summary": {
+    "user1-eat-4": {
+      "windows": 10,
+      "confirmed": 7,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 3,
+      "suppressed_by": {
+        "not detected (likely out)": 3
+      },
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user1-eat-5": {
+      "windows": 10,
+      "confirmed": 10,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 0,
+      "suppressed_by": {},
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user2-eat-1": {
+      "windows": 10,
+      "confirmed": 3,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 4,
+      "suppressed_by": {
+        "not detected (likely out)": 4
+      },
+      "raised_normal": 0,
+      "raised_low": 3,
+      "false_alerts": 0,
+      "correct_alerts": 3,
+      "misses_at_home": 0
+    },
+    "user2-eat-3": {
+      "windows": 10,
+      "confirmed": 9,
+      "confirmed_but_not_happened": 2,
+      "suppressed": 1,
+      "suppressed_by": {
+        "not detected (likely out)": 1
+      },
+      "raised_normal": 0,
+      "raised_low": 0,
+      "false_alerts": 0,
+      "correct_alerts": 0,
+      "misses_at_home": 0
+    },
+    "user2-take-meds-2": {
+      "windows": 9,
+      "confirmed": 4,
+      "confirmed_but_not_happened": 0,
+      "suppressed": 0,
+      "suppressed_by": {},
+      "raised_normal": 0,
+      "raised_low": 5,
+      "false_alerts": 1,
+      "correct_alerts": 4,
+      "misses_at_home": 0
+    },
+    "all": {
+      "windows": 49,
+      "confirmed": 33,
+      "confirmed_but_not_happened": 2,
+      "suppressed": 8,
+      "suppressed_by": {
+        "not detected (likely out)": 8
+      },
+      "raised_normal": 0,
+      "raised_low": 8,
+      "false_alerts": 1,
+      "correct_alerts": 7,
+      "misses_at_home": 0
+    }
+  },
+  "windows": [
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-09T06:08:36.000000Z",
+      "deadline": "2022-06-09T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 9,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": true
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-09T12:56:00.000000Z",
+      "deadline": "2022-06-09T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 35,
+      "seen_later": false,
+      "labelled_minutes": 49,
+      "labelled_out_minutes": 14,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-09T19:28:48.000000Z",
+      "deadline": "2022-06-09T21:35:12.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 127,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-09T19:26:06.000000Z",
+      "deadline": "2022-06-09T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 27,
+      "seen_later": false,
+      "labelled_minutes": 27,
+      "labelled_out_minutes": 61,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-09T20:51:24.000000Z",
+      "deadline": "2022-06-10T00:42:18.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 231,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-10T06:08:36.000000Z",
+      "deadline": "2022-06-10T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 85,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-10T12:56:00.000000Z",
+      "deadline": "2022-06-10T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 42,
+      "seen_later": false,
+      "labelled_minutes": 33,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-10T19:28:48.000000Z",
+      "deadline": "2022-06-10T21:35:12.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 105,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-10T19:26:06.000000Z",
+      "deadline": "2022-06-10T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 50,
+      "seen_later": false,
+      "labelled_minutes": 53,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-10T20:51:24.000000Z",
+      "deadline": "2022-06-11T00:42:18.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 231,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-11T06:08:36.000000Z",
+      "deadline": "2022-06-11T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 29,
+      "seen_later": false,
+      "labelled_minutes": 28,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-11T12:56:00.000000Z",
+      "deadline": "2022-06-11T14:27:30.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 92,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-11T19:28:48.000000Z",
+      "deadline": "2022-06-11T21:35:12.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 127,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-11T19:26:06.000000Z",
+      "deadline": "2022-06-11T21:42:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 136,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-11T20:51:24.000000Z",
+      "deadline": "2022-06-12T00:42:18.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 231,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-12T06:08:36.000000Z",
+      "deadline": "2022-06-12T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 285,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-12T12:56:00.000000Z",
+      "deadline": "2022-06-12T14:27:30.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 92,
+      "span_minutes": 92,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-12T19:28:48.000000Z",
+      "deadline": "2022-06-12T21:35:12.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 114,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-12T19:26:06.000000Z",
+      "deadline": "2022-06-12T21:42:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 107,
+      "span_minutes": 136,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-12T20:51:24.000000Z",
+      "deadline": "2022-06-13T00:42:18.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 31,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-13T06:08:36.000000Z",
+      "deadline": "2022-06-13T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 15,
+      "seen_later": false,
+      "labelled_minutes": 13,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-13T12:56:00.000000Z",
+      "deadline": "2022-06-13T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 31,
+      "seen_later": false,
+      "labelled_minutes": 39,
+      "labelled_out_minutes": 19,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-13T19:28:48.000000Z",
+      "deadline": "2022-06-13T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 34,
+      "seen_later": false,
+      "labelled_minutes": 30,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-13T19:26:06.000000Z",
+      "deadline": "2022-06-13T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 32,
+      "seen_later": false,
+      "labelled_minutes": 33,
+      "labelled_out_minutes": 5,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-13T20:51:24.000000Z",
+      "deadline": "2022-06-14T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 9 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": true,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-14T06:08:36.000000Z",
+      "deadline": "2022-06-14T10:53:24.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 27 min"
+      ],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-14T12:56:00.000000Z",
+      "deadline": "2022-06-14T14:27:30.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 88,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-14T19:28:48.000000Z",
+      "deadline": "2022-06-14T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 50,
+      "seen_later": false,
+      "labelled_minutes": 62,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-14T19:26:06.000000Z",
+      "deadline": "2022-06-14T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 38,
+      "seen_later": false,
+      "labelled_minutes": 63,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-14T20:51:24.000000Z",
+      "deadline": "2022-06-15T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 7 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-15T06:08:36.000000Z",
+      "deadline": "2022-06-15T10:53:24.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 31 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-15T12:56:00.000000Z",
+      "deadline": "2022-06-15T14:27:30.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 30,
+      "labelled_out_minutes": 21,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-15T19:28:48.000000Z",
+      "deadline": "2022-06-15T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 34,
+      "seen_later": false,
+      "labelled_minutes": 36,
+      "labelled_out_minutes": 24,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-15T19:26:06.000000Z",
+      "deadline": "2022-06-15T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 10,
+      "seen_later": false,
+      "labelled_minutes": 24,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-15T20:51:24.000000Z",
+      "deadline": "2022-06-16T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 8 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-16T06:08:36.000000Z",
+      "deadline": "2022-06-16T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 14,
+      "seen_later": false,
+      "labelled_minutes": 15,
+      "labelled_out_minutes": 219,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-16T12:56:00.000000Z",
+      "deadline": "2022-06-16T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 20,
+      "seen_later": false,
+      "labelled_minutes": 20,
+      "labelled_out_minutes": 55,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-16T19:28:48.000000Z",
+      "deadline": "2022-06-16T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 43,
+      "seen_later": false,
+      "labelled_minutes": 32,
+      "labelled_out_minutes": 81,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-16T19:26:06.000000Z",
+      "deadline": "2022-06-16T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 42,
+      "seen_later": false,
+      "labelled_minutes": 41,
+      "labelled_out_minutes": 62,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-16T20:51:24.000000Z",
+      "deadline": "2022-06-17T00:42:18.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 2,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-17T06:08:36.000000Z",
+      "deadline": "2022-06-17T10:53:24.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 47 min"
+      ],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-17T12:56:00.000000Z",
+      "deadline": "2022-06-17T14:27:30.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 3,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 77,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-17T19:28:48.000000Z",
+      "deadline": "2022-06-17T21:35:12.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 109,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-17T19:26:06.000000Z",
+      "deadline": "2022-06-17T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 42,
+      "seen_later": false,
+      "labelled_minutes": 35,
+      "labelled_out_minutes": 3,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-17T20:51:24.000000Z",
+      "deadline": "2022-06-18T00:42:18.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 26,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-18T06:08:36.000000Z",
+      "deadline": "2022-06-18T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 7,
+      "seen_later": false,
+      "labelled_minutes": 8,
+      "labelled_out_minutes": 266,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-18T12:56:00.000000Z",
+      "deadline": "2022-06-18T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 24,
+      "seen_later": false,
+      "labelled_minutes": 33,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-18T19:28:48.000000Z",
+      "deadline": "2022-06-18T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 63,
+      "seen_later": false,
+      "labelled_minutes": 40,
+      "labelled_out_minutes": 59,
+      "unlabelled_minutes": 5,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-18T19:26:06.000000Z",
+      "deadline": "2022-06-18T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 63,
+      "seen_later": false,
+      "labelled_minutes": 40,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-18T20:51:24.000000Z",
+      "deadline": "2022-06-19T00:42:18.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-19T06:08:36.000000Z",
+      "deadline": "2022-06-19T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 24,
+      "labelled_out_minutes": 50,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-19T12:56:00.000000Z",
+      "deadline": "2022-06-19T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 26,
+      "seen_later": false,
+      "labelled_minutes": 28,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-19T19:28:48.000000Z",
+      "deadline": "2022-06-19T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 25,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 127,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-19T19:26:06.000000Z",
+      "deadline": "2022-06-19T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 44,
+      "seen_later": false,
+      "labelled_minutes": 78,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-19T20:51:24.000000Z",
+      "deadline": "2022-06-20T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 37 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 231,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-20T06:08:36.000000Z",
+      "deadline": "2022-06-20T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 102,
+      "unlabelled_minutes": 40,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-20T12:56:00.000000Z",
+      "deadline": "2022-06-20T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 25,
+      "seen_later": false,
+      "labelled_minutes": 32,
+      "labelled_out_minutes": 21,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-20T19:28:48.000000Z",
+      "deadline": "2022-06-20T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 20,
+      "seen_later": false,
+      "labelled_minutes": 27,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-20T19:26:06.000000Z",
+      "deadline": "2022-06-20T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 23,
+      "seen_later": false,
+      "labelled_minutes": 25,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-20T20:51:24.000000Z",
+      "deadline": "2022-06-21T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 16 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": false,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": true,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-21T06:08:36.000000Z",
+      "deadline": "2022-06-21T10:53:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 24,
+      "seen_later": false,
+      "labelled_minutes": 32,
+      "labelled_out_minutes": 125,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-21T12:56:00.000000Z",
+      "deadline": "2022-06-21T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 39,
+      "seen_later": false,
+      "labelled_minutes": 45,
+      "labelled_out_minutes": 18,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-21T19:28:48.000000Z",
+      "deadline": "2022-06-21T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 27,
+      "seen_later": false,
+      "labelled_minutes": 36,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-21T19:26:06.000000Z",
+      "deadline": "2022-06-21T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 31,
+      "seen_later": false,
+      "labelled_minutes": 38,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-21T20:51:24.000000Z",
+      "deadline": "2022-06-22T00:42:18.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 1,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-22T06:08:36.000000Z",
+      "deadline": "2022-06-22T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 4,
+      "seen_later": false,
+      "labelled_minutes": 12,
+      "labelled_out_minutes": 239,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-22T12:56:00.000000Z",
+      "deadline": "2022-06-22T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 26,
+      "seen_later": false,
+      "labelled_minutes": 35,
+      "labelled_out_minutes": 4,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-22T19:28:48.000000Z",
+      "deadline": "2022-06-22T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 31,
+      "seen_later": false,
+      "labelled_minutes": 78,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-22T19:26:06.000000Z",
+      "deadline": "2022-06-22T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 31,
+      "seen_later": false,
+      "labelled_minutes": 80,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-take-meds-2",
+      "user": "user2",
+      "activity": "TAKE MEDS",
+      "start": "2022-06-22T20:51:24.000000Z",
+      "deadline": "2022-06-23T00:42:18.000000Z",
+      "status": "raised",
+      "confidence": "low",
+      "reasons": [
+        "model unsure for 18 min"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 1,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 231,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": true,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-1",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-23T06:08:36.000000Z",
+      "deadline": "2022-06-23T10:53:24.000000Z",
+      "status": "suppressed",
+      "confidence": null,
+      "reasons": [
+        "not detected (likely out)"
+      ],
+      "seen": 0,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 277,
+      "unlabelled_minutes": 0,
+      "span_minutes": 285,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-4",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-23T12:56:00.000000Z",
+      "deadline": "2022-06-23T14:27:30.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 23,
+      "seen_later": false,
+      "labelled_minutes": 50,
+      "labelled_out_minutes": 16,
+      "unlabelled_minutes": 0,
+      "span_minutes": 92,
+      "happened": true,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user2-eat-3",
+      "user": "user2",
+      "activity": "EAT",
+      "start": "2022-06-23T19:28:48.000000Z",
+      "deadline": "2022-06-23T21:35:12.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 28,
+      "seen_later": false,
+      "labelled_minutes": 0,
+      "labelled_out_minutes": 16,
+      "unlabelled_minutes": 0,
+      "span_minutes": 127,
+      "happened": false,
+      "home_all_span": false,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    },
+    {
+      "routine_id": "user1-eat-5",
+      "user": "user1",
+      "activity": "EAT",
+      "start": "2022-06-23T19:26:06.000000Z",
+      "deadline": "2022-06-23T21:42:24.000000Z",
+      "status": "seen",
+      "confidence": null,
+      "reasons": [],
+      "seen": 33,
+      "seen_later": false,
+      "labelled_minutes": 36,
+      "labelled_out_minutes": 0,
+      "unlabelled_minutes": 0,
+      "span_minutes": 136,
+      "happened": true,
+      "home_all_span": true,
+      "false_alert": false,
+      "correct_alert": false,
+      "miss_at_home": false
+    }
+  ],
+  "location": {
+    "per_day": [
+      {
+        "user": "user1",
+        "date": "2022-06-09",
+        "coverage": 0.916,
+        "out_minutes": {
+          "away": {
+            "tp": 32,
+            "fp": 0,
+            "fn": 636,
+            "tn": 651,
+            "precision": 1.0,
+            "recall": 0.0479
+          },
+          "likely_out": {
+            "tp": 629,
+            "fp": 0,
+            "fn": 39,
+            "tn": 651,
+            "precision": 1.0,
+            "recall": 0.9416
+          },
+          "either": {
+            "tp": 661,
+            "fp": 0,
+            "fn": 7,
+            "tn": 651,
+            "precision": 1.0,
+            "recall": 0.9895
+          }
+        },
+        "labelled_out_minutes": 668,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 1319,
+          "from_labels": 668,
+          "from_twin": 661,
+          "observed_min": 32,
+          "estimated_min": 629,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-10",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 484,
+            "tn": 940,
+            "precision": 1.0,
+            "recall": 0.032
+          },
+          "likely_out": {
+            "tp": 481,
+            "fp": 0,
+            "fn": 19,
+            "tn": 940,
+            "precision": 1.0,
+            "recall": 0.962
+          },
+          "either": {
+            "tp": 497,
+            "fp": 0,
+            "fn": 3,
+            "tn": 940,
+            "precision": 1.0,
+            "recall": 0.994
+          }
+        },
+        "labelled_out_minutes": 500,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-09T21:53:00.000000Z",
+            "2022-06-10T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 500,
+          "from_twin": 497,
+          "observed_min": 16,
+          "estimated_min": 481,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-11",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 0,
+            "fn": 549,
+            "tn": 857,
+            "precision": 1.0,
+            "recall": 0.0583
+          },
+          "likely_out": {
+            "tp": 543,
+            "fp": 0,
+            "fn": 40,
+            "tn": 857,
+            "precision": 1.0,
+            "recall": 0.9314
+          },
+          "either": {
+            "tp": 577,
+            "fp": 0,
+            "fn": 6,
+            "tn": 857,
+            "precision": 1.0,
+            "recall": 0.9897
+          }
+        },
+        "labelled_out_minutes": 583,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-10T23:38:00.000000Z",
+            "2022-06-11T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 583,
+          "from_twin": 577,
+          "observed_min": 34,
+          "estimated_min": 543,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-12",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 445,
+            "tn": 46,
+            "precision": null,
+            "recall": 0.0
+          },
+          "likely_out": {
+            "tp": 445,
+            "fp": 46,
+            "fn": 0,
+            "tn": 0,
+            "precision": 0.9063,
+            "recall": 1.0
+          },
+          "either": {
+            "tp": 445,
+            "fp": 46,
+            "fn": 0,
+            "tn": 0,
+            "precision": 0.9063,
+            "recall": 1.0
+          }
+        },
+        "labelled_out_minutes": 445,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 491,
+          "from_labels": 445,
+          "from_twin": 491,
+          "observed_min": 0,
+          "estimated_min": 491,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-13",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 541,
+            "tn": 897,
+            "precision": 1.0,
+            "recall": 0.0037
+          },
+          "likely_out": {
+            "tp": 536,
+            "fp": 377,
+            "fn": 7,
+            "tn": 520,
+            "precision": 0.5871,
+            "recall": 0.9871
+          },
+          "either": {
+            "tp": 538,
+            "fp": 377,
+            "fn": 5,
+            "tn": 520,
+            "precision": 0.588,
+            "recall": 0.9908
+          }
+        },
+        "labelled_out_minutes": 543,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-12T22:27:00.000000Z",
+            "2022-06-13T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 543,
+          "from_twin": 915,
+          "observed_min": 2,
+          "estimated_min": 913,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-14",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 50,
+            "fp": 1,
+            "fn": 689,
+            "tn": 700,
+            "precision": 0.9804,
+            "recall": 0.0677
+          },
+          "likely_out": {
+            "tp": 681,
+            "fp": 0,
+            "fn": 58,
+            "tn": 701,
+            "precision": 1.0,
+            "recall": 0.9215
+          },
+          "either": {
+            "tp": 731,
+            "fp": 1,
+            "fn": 8,
+            "tn": 700,
+            "precision": 0.9986,
+            "recall": 0.9892
+          }
+        },
+        "labelled_out_minutes": 739,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-13T22:06:00.000000Z",
+            "2022-06-14T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 739,
+          "from_twin": 732,
+          "observed_min": 51,
+          "estimated_min": 681,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-15",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 17,
+            "fn": 754,
+            "tn": 669,
+            "precision": 0.0,
+            "recall": 0.0
+          },
+          "likely_out": {
+            "tp": 754,
+            "fp": 244,
+            "fn": 0,
+            "tn": 442,
+            "precision": 0.7555,
+            "recall": 1.0
+          },
+          "either": {
+            "tp": 754,
+            "fp": 261,
+            "fn": 0,
+            "tn": 425,
+            "precision": 0.7429,
+            "recall": 1.0
+          }
+        },
+        "labelled_out_minutes": 754,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-14T21:21:00.000000Z",
+            "2022-06-15T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 754,
+          "from_twin": 1015,
+          "observed_min": 17,
+          "estimated_min": 998,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-16",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 47,
+            "fp": 1,
+            "fn": 676,
+            "tn": 716,
+            "precision": 0.9792,
+            "recall": 0.065
+          },
+          "likely_out": {
+            "tp": 666,
+            "fp": 0,
+            "fn": 57,
+            "tn": 717,
+            "precision": 1.0,
+            "recall": 0.9212
+          },
+          "either": {
+            "tp": 713,
+            "fp": 1,
+            "fn": 10,
+            "tn": 716,
+            "precision": 0.9986,
+            "recall": 0.9862
+          }
+        },
+        "labelled_out_minutes": 723,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-15T21:13:00.000000Z",
+            "2022-06-16T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 723,
+          "from_twin": 714,
+          "observed_min": 48,
+          "estimated_min": 666,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-17",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 1,
+            "fn": 844,
+            "tn": 562,
+            "precision": 0.9706,
+            "recall": 0.0376
+          },
+          "likely_out": {
+            "tp": 838,
+            "fp": 0,
+            "fn": 39,
+            "tn": 563,
+            "precision": 1.0,
+            "recall": 0.9555
+          },
+          "either": {
+            "tp": 871,
+            "fp": 1,
+            "fn": 6,
+            "tn": 562,
+            "precision": 0.9989,
+            "recall": 0.9932
+          }
+        },
+        "labelled_out_minutes": 877,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-16T22:14:00.000000Z",
+            "2022-06-17T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 877,
+          "from_twin": 872,
+          "observed_min": 34,
+          "estimated_min": 838,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-18",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 33,
+            "fn": 3,
+            "tn": 1387,
+            "precision": 0.34,
+            "recall": 0.85
+          },
+          "likely_out": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 20,
+            "tn": 1420,
+            "precision": null,
+            "recall": 0.0
+          },
+          "either": {
+            "tp": 17,
+            "fp": 33,
+            "fn": 3,
+            "tn": 1387,
+            "precision": 0.34,
+            "recall": 0.85
+          }
+        },
+        "labelled_out_minutes": 20,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-17T22:59:00.000000Z",
+            "2022-06-18T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 20,
+          "from_twin": 50,
+          "observed_min": 50,
+          "estimated_min": 0,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-19",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 1,
+            "fn": 224,
+            "tn": 1182,
+            "precision": 0.9706,
+            "recall": 0.1284
+          },
+          "likely_out": {
+            "tp": 217,
+            "fp": 0,
+            "fn": 40,
+            "tn": 1183,
+            "precision": 1.0,
+            "recall": 0.8444
+          },
+          "either": {
+            "tp": 250,
+            "fp": 1,
+            "fn": 7,
+            "tn": 1182,
+            "precision": 0.996,
+            "recall": 0.9728
+          }
+        },
+        "labelled_out_minutes": 257,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-18T23:41:00.000000Z",
+            "2022-06-19T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 257,
+          "from_twin": 251,
+          "observed_min": 34,
+          "estimated_min": 217,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-20",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 5,
+            "fn": 560,
+            "tn": 841,
+            "precision": 0.8718,
+            "recall": 0.0572
+          },
+          "likely_out": {
+            "tp": 554,
+            "fp": 0,
+            "fn": 40,
+            "tn": 846,
+            "precision": 1.0,
+            "recall": 0.9327
+          },
+          "either": {
+            "tp": 588,
+            "fp": 5,
+            "fn": 6,
+            "tn": 841,
+            "precision": 0.9916,
+            "recall": 0.9899
+          }
+        },
+        "labelled_out_minutes": 594,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-19T22:17:00.000000Z",
+            "2022-06-20T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 594,
+          "from_twin": 593,
+          "observed_min": 39,
+          "estimated_min": 554,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-21",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 23,
+            "fn": 568,
+            "tn": 816,
+            "precision": 0.5893,
+            "recall": 0.0549
+          },
+          "likely_out": {
+            "tp": 562,
+            "fp": 0,
+            "fn": 39,
+            "tn": 839,
+            "precision": 1.0,
+            "recall": 0.9351
+          },
+          "either": {
+            "tp": 595,
+            "fp": 23,
+            "fn": 6,
+            "tn": 816,
+            "precision": 0.9628,
+            "recall": 0.99
+          }
+        },
+        "labelled_out_minutes": 601,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-20T20:39:00.000000Z",
+            "2022-06-21T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 601,
+          "from_twin": 618,
+          "observed_min": 56,
+          "estimated_min": 562,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-22",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 7,
+            "fn": 513,
+            "tn": 903,
+            "precision": 0.7083,
+            "recall": 0.0321
+          },
+          "likely_out": {
+            "tp": 510,
+            "fp": 0,
+            "fn": 20,
+            "tn": 910,
+            "precision": 1.0,
+            "recall": 0.9623
+          },
+          "either": {
+            "tp": 527,
+            "fp": 7,
+            "fn": 3,
+            "tn": 903,
+            "precision": 0.9869,
+            "recall": 0.9943
+          }
+        },
+        "labelled_out_minutes": 530,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-21T22:00:00.000000Z",
+            "2022-06-22T03:42:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 530,
+          "from_twin": 534,
+          "observed_min": 24,
+          "estimated_min": 510,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user1",
+        "date": "2022-06-23",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 27,
+            "fp": 3,
+            "fn": 522,
+            "tn": 888,
+            "precision": 0.9,
+            "recall": 0.0492
+          },
+          "likely_out": {
+            "tp": 516,
+            "fp": 0,
+            "fn": 33,
+            "tn": 891,
+            "precision": 1.0,
+            "recall": 0.9399
+          },
+          "either": {
+            "tp": 543,
+            "fp": 3,
+            "fn": 6,
+            "tn": 888,
+            "precision": 0.9945,
+            "recall": 0.9891
+          }
+        },
+        "labelled_out_minutes": 549,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-22T21:37:00.000000Z",
+            "2022-06-23T03:41:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 549,
+          "from_twin": 546,
+          "observed_min": 30,
+          "estimated_min": 516,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-09",
+        "coverage": 0.916,
+        "out_minutes": {
+          "away": {
+            "tp": 32,
+            "fp": 0,
+            "fn": 337,
+            "tn": 950,
+            "precision": 1.0,
+            "recall": 0.0867
+          },
+          "likely_out": {
+            "tp": 323,
+            "fp": 0,
+            "fn": 46,
+            "tn": 950,
+            "precision": 1.0,
+            "recall": 0.8753
+          },
+          "either": {
+            "tp": 355,
+            "fp": 0,
+            "fn": 14,
+            "tn": 950,
+            "precision": 1.0,
+            "recall": 0.9621
+          }
+        },
+        "labelled_out_minutes": 369,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 1319,
+          "from_labels": 369,
+          "from_twin": 355,
+          "observed_min": 32,
+          "estimated_min": 323,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-10",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 32,
+            "fp": 0,
+            "fn": 848,
+            "tn": 560,
+            "precision": 1.0,
+            "recall": 0.0364
+          },
+          "likely_out": {
+            "tp": 809,
+            "fp": 0,
+            "fn": 71,
+            "tn": 560,
+            "precision": 1.0,
+            "recall": 0.9193
+          },
+          "either": {
+            "tp": 841,
+            "fp": 0,
+            "fn": 39,
+            "tn": 560,
+            "precision": 1.0,
+            "recall": 0.9557
+          }
+        },
+        "labelled_out_minutes": 880,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 880,
+          "from_twin": 841,
+          "observed_min": 32,
+          "estimated_min": 809,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-11",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 44,
+            "fp": 0,
+            "fn": 824,
+            "tn": 572,
+            "precision": 1.0,
+            "recall": 0.0507
+          },
+          "likely_out": {
+            "tp": 789,
+            "fp": 0,
+            "fn": 79,
+            "tn": 572,
+            "precision": 1.0,
+            "recall": 0.909
+          },
+          "either": {
+            "tp": 833,
+            "fp": 0,
+            "fn": 35,
+            "tn": 572,
+            "precision": 1.0,
+            "recall": 0.9597
+          }
+        },
+        "labelled_out_minutes": 868,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-11T02:14:00.000000Z",
+            "2022-06-11T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 868,
+          "from_twin": 833,
+          "observed_min": 44,
+          "estimated_min": 789,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-12",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 444,
+            "tn": 37,
+            "precision": null,
+            "recall": 0.0
+          },
+          "likely_out": {
+            "tp": 444,
+            "fp": 0,
+            "fn": 0,
+            "tn": 37,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "either": {
+            "tp": 444,
+            "fp": 0,
+            "fn": 0,
+            "tn": 37,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        },
+        "labelled_out_minutes": 444,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 481,
+          "from_labels": 444,
+          "from_twin": 444,
+          "observed_min": 0,
+          "estimated_min": 444,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-13",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 105,
+            "tn": 1319,
+            "precision": 1.0,
+            "recall": 0.1322
+          },
+          "likely_out": {
+            "tp": 100,
+            "fp": 0,
+            "fn": 21,
+            "tn": 1319,
+            "precision": 1.0,
+            "recall": 0.8264
+          },
+          "either": {
+            "tp": 116,
+            "fp": 0,
+            "fn": 5,
+            "tn": 1319,
+            "precision": 1.0,
+            "recall": 0.9587
+          }
+        },
+        "labelled_out_minutes": 121,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-12T22:32:00.000000Z",
+            "2022-06-13T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 121,
+          "from_twin": 116,
+          "observed_min": 16,
+          "estimated_min": 100,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-14",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 34,
+            "fp": 0,
+            "fn": 221,
+            "tn": 1185,
+            "precision": 1.0,
+            "recall": 0.1333
+          },
+          "likely_out": {
+            "tp": 176,
+            "fp": 0,
+            "fn": 79,
+            "tn": 1185,
+            "precision": 1.0,
+            "recall": 0.6902
+          },
+          "either": {
+            "tp": 210,
+            "fp": 0,
+            "fn": 45,
+            "tn": 1185,
+            "precision": 1.0,
+            "recall": 0.8235
+          }
+        },
+        "labelled_out_minutes": 255,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-13T22:06:00.000000Z",
+            "2022-06-14T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 255,
+          "from_twin": 210,
+          "observed_min": 34,
+          "estimated_min": 176,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-15",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 3,
+            "fn": 341,
+            "tn": 1079,
+            "precision": 0.85,
+            "recall": 0.0475
+          },
+          "likely_out": {
+            "tp": 312,
+            "fp": 0,
+            "fn": 46,
+            "tn": 1082,
+            "precision": 1.0,
+            "recall": 0.8715
+          },
+          "either": {
+            "tp": 329,
+            "fp": 3,
+            "fn": 29,
+            "tn": 1079,
+            "precision": 0.991,
+            "recall": 0.919
+          }
+        },
+        "labelled_out_minutes": 358,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-14T21:25:00.000000Z",
+            "2022-06-15T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 358,
+          "from_twin": 332,
+          "observed_min": 20,
+          "estimated_min": 312,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-16",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 798,
+            "tn": 625,
+            "precision": 1.0,
+            "recall": 0.0209
+          },
+          "likely_out": {
+            "tp": 792,
+            "fp": 0,
+            "fn": 23,
+            "tn": 625,
+            "precision": 1.0,
+            "recall": 0.9718
+          },
+          "either": {
+            "tp": 809,
+            "fp": 0,
+            "fn": 6,
+            "tn": 625,
+            "precision": 1.0,
+            "recall": 0.9926
+          }
+        },
+        "labelled_out_minutes": 815,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-15T21:29:00.000000Z",
+            "2022-06-16T06:58:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 815,
+          "from_twin": 809,
+          "observed_min": 17,
+          "estimated_min": 792,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-17",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 1,
+            "fn": 341,
+            "tn": 1081,
+            "precision": 0.9444,
+            "recall": 0.0475
+          },
+          "likely_out": {
+            "tp": 334,
+            "fp": 0,
+            "fn": 24,
+            "tn": 1082,
+            "precision": 1.0,
+            "recall": 0.933
+          },
+          "either": {
+            "tp": 351,
+            "fp": 1,
+            "fn": 7,
+            "tn": 1081,
+            "precision": 0.9972,
+            "recall": 0.9804
+          }
+        },
+        "labelled_out_minutes": 358,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-16T23:55:00.000000Z",
+            "2022-06-17T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 358,
+          "from_twin": 352,
+          "observed_min": 18,
+          "estimated_min": 334,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-18",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 5,
+            "fn": 823,
+            "tn": 590,
+            "precision": 0.7727,
+            "recall": 0.0202
+          },
+          "likely_out": {
+            "tp": 784,
+            "fp": 0,
+            "fn": 56,
+            "tn": 595,
+            "precision": 1.0,
+            "recall": 0.9333
+          },
+          "either": {
+            "tp": 801,
+            "fp": 5,
+            "fn": 39,
+            "tn": 590,
+            "precision": 0.9938,
+            "recall": 0.9536
+          }
+        },
+        "labelled_out_minutes": 840,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-17T22:59:00.000000Z",
+            "2022-06-18T06:04:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1435,
+          "from_labels": 840,
+          "from_twin": 806,
+          "observed_min": 22,
+          "estimated_min": 784,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-19",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 0,
+            "fp": 43,
+            "fn": 411,
+            "tn": 986,
+            "precision": 0.0,
+            "recall": 0.0
+          },
+          "likely_out": {
+            "tp": 112,
+            "fp": 459,
+            "fn": 299,
+            "tn": 570,
+            "precision": 0.1961,
+            "recall": 0.2725
+          },
+          "either": {
+            "tp": 112,
+            "fp": 502,
+            "fn": 299,
+            "tn": 527,
+            "precision": 0.1824,
+            "recall": 0.2725
+          }
+        },
+        "labelled_out_minutes": 411,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 0,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-18T23:42:00.000000Z",
+            "2022-06-19T08:00:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 411,
+          "from_twin": 614,
+          "observed_min": 43,
+          "estimated_min": 571,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-20",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 9,
+            "fn": 1057,
+            "tn": 317,
+            "precision": 0.6538,
+            "recall": 0.0158
+          },
+          "likely_out": {
+            "tp": 493,
+            "fp": 0,
+            "fn": 581,
+            "tn": 326,
+            "precision": 1.0,
+            "recall": 0.459
+          },
+          "either": {
+            "tp": 510,
+            "fp": 9,
+            "fn": 564,
+            "tn": 317,
+            "precision": 0.9827,
+            "recall": 0.4749
+          }
+        },
+        "labelled_out_minutes": 1074,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": null,
+        "time_out": {
+          "labelled_minutes": 1400,
+          "from_labels": 1074,
+          "from_twin": 519,
+          "observed_min": 26,
+          "estimated_min": 493,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-21",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 33,
+            "fp": 0,
+            "fn": 201,
+            "tn": 1206,
+            "precision": 1.0,
+            "recall": 0.141
+          },
+          "likely_out": {
+            "tp": 175,
+            "fp": 0,
+            "fn": 59,
+            "tn": 1206,
+            "precision": 1.0,
+            "recall": 0.7479
+          },
+          "either": {
+            "tp": 208,
+            "fp": 0,
+            "fn": 26,
+            "tn": 1206,
+            "precision": 1.0,
+            "recall": 0.8889
+          }
+        },
+        "labelled_out_minutes": 234,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 2,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-20T21:53:00.000000Z",
+            "2022-06-21T07:35:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 234,
+          "from_twin": 208,
+          "observed_min": 33,
+          "estimated_min": 175,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-22",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 17,
+            "fp": 0,
+            "fn": 222,
+            "tn": 1201,
+            "precision": 1.0,
+            "recall": 0.0711
+          },
+          "likely_out": {
+            "tp": 216,
+            "fp": 0,
+            "fn": 23,
+            "tn": 1201,
+            "precision": 1.0,
+            "recall": 0.9038
+          },
+          "either": {
+            "tp": 233,
+            "fp": 0,
+            "fn": 6,
+            "tn": 1201,
+            "precision": 1.0,
+            "recall": 0.9749
+          }
+        },
+        "labelled_out_minutes": 239,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-21T22:02:00.000000Z",
+            "2022-06-22T05:58:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 239,
+          "from_twin": 233,
+          "observed_min": 17,
+          "estimated_min": 216,
+          "model_out_home": 0
+        }
+      },
+      {
+        "user": "user2",
+        "date": "2022-06-23",
+        "coverage": 1.0,
+        "out_minutes": {
+          "away": {
+            "tp": 16,
+            "fp": 0,
+            "fn": 792,
+            "tn": 632,
+            "precision": 1.0,
+            "recall": 0.0198
+          },
+          "likely_out": {
+            "tp": 783,
+            "fp": 0,
+            "fn": 25,
+            "tn": 632,
+            "precision": 1.0,
+            "recall": 0.9691
+          },
+          "either": {
+            "tp": 799,
+            "fp": 0,
+            "fn": 9,
+            "tn": 632,
+            "precision": 1.0,
+            "recall": 0.9889
+          }
+        },
+        "labelled_out_minutes": 808,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "from_ble": 1,
+          "from_labels": 0,
+          "unobserved_share": 0.0,
+          "span": [
+            "2022-06-22T22:15:00.000000Z",
+            "2022-06-23T06:02:00.000000Z"
+          ]
+        },
+        "time_out": {
+          "labelled_minutes": 1440,
+          "from_labels": 808,
+          "from_twin": 799,
+          "observed_min": 16,
+          "estimated_min": 783,
+          "model_out_home": 0
+        }
+      }
+    ],
+    "summary": {
+      "user1": {
+        "days": 15,
+        "out_minutes": {
+          "away": {
+            "tp": 375,
+            "fp": 92,
+            "fn": 8008,
+            "tn": 12055,
+            "precision": 0.803,
+            "recall": 0.0447
+          },
+          "likely_out": {
+            "tp": 7932,
+            "fp": 667,
+            "fn": 451,
+            "tn": 11480,
+            "precision": 0.9224,
+            "recall": 0.9462
+          },
+          "either": {
+            "tp": 8307,
+            "fp": 759,
+            "fn": 76,
+            "tn": 11388,
+            "precision": 0.9163,
+            "recall": 0.9909
+          }
+        },
+        "labelled_out_minutes": 8383,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 13,
+          "same": 7,
+          "from_ble": 9,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 15,
+          "within_15_min": 10,
+          "mean_difference_min": 45.5
+        }
+      },
+      "user2": {
+        "days": 15,
+        "out_minutes": {
+          "away": {
+            "tp": 309,
+            "fp": 61,
+            "fn": 7765,
+            "tn": 12340,
+            "precision": 0.8351,
+            "recall": 0.0383
+          },
+          "likely_out": {
+            "tp": 6642,
+            "fp": 459,
+            "fn": 1432,
+            "tn": 11942,
+            "precision": 0.9354,
+            "recall": 0.8226
+          },
+          "either": {
+            "tp": 6951,
+            "fp": 520,
+            "fn": 1123,
+            "tn": 11881,
+            "precision": 0.9304,
+            "recall": 0.8609
+          }
+        },
+        "labelled_out_minutes": 8074,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 11,
+          "same": 4,
+          "from_ble": 10,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 15,
+          "within_15_min": 7,
+          "mean_difference_min": -40.2
+        }
+      },
+      "all": {
+        "days": 30,
+        "out_minutes": {
+          "away": {
+            "tp": 684,
+            "fp": 153,
+            "fn": 15773,
+            "tn": 24395,
+            "precision": 0.8172,
+            "recall": 0.0416
+          },
+          "likely_out": {
+            "tp": 14574,
+            "fp": 1126,
+            "fn": 1883,
+            "tn": 23422,
+            "precision": 0.9283,
+            "recall": 0.8856
+          },
+          "either": {
+            "tp": 15258,
+            "fp": 1279,
+            "fn": 1199,
+            "tn": 23269,
+            "precision": 0.9227,
+            "recall": 0.9271
+          }
+        },
+        "labelled_out_minutes": 16457,
+        "unobserved_out_minutes": 0,
+        "night_bathroom": {
+          "nights": 24,
+          "same": 11,
+          "from_ble": 19,
+          "from_labels": 0
+        },
+        "time_out": {
+          "days": 30,
+          "within_15_min": 17,
+          "mean_difference_min": 2.7
+        }
+      }
+    }
+  }
+}

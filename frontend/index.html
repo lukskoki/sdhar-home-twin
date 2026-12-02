@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDHAR-HOME twin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 title="What the twin knows about the home. Graphs, numbers and alerts only: there's no floor plan. Times in Europe/Madrid; everything is stored in UTC.">SDHAR-HOME twin</h1>
+    <dl class="clock" aria-live="polite">
+      <div><dt>Simulated time (Madrid)</dt><dd id="sim-time">–</dd></div>
+      <div><dt>Replay</dt><dd id="replay">–</dd></div>
+      <div><dt>Connection</dt><dd id="conn"><span class="dot off"></span>connecting</dd></div>
+    </dl>
+  </header>
+
+  <main>
+    <section class="today" aria-labelledby="today-h">
+      <div class="section-head">
+        <h2 id="today-h"><span id="today-word">Today</span> <span id="today-date" class="date"></span></h2>
+        <div class="day-picker">
+          <button type="button" id="day-prev" aria-label="Previous day">‹</button>
+          <select id="day-select" aria-label="Day"></select>
+          <button type="button" id="day-next" aria-label="Next day">›</button>
+          <button type="button" id="day-live" class="live-btn">Today</button>
+        </div>
+      </div>
+      <div class="today-grid">
+        <div class="tl-wrap">
+          <div id="timeline" class="timeline"><p class="small muted">Loading the day…</p></div>
+          <div id="tl-legend" class="tl-legend"></div>
+          <div id="alert-detail" class="alert-detail" hidden></div>
+        </div>
+        <aside class="chips-col" aria-labelledby="active-h">
+          <h3 id="active-h" title="For a person to look at: the twin never acts on its own. An alert holds itself back when the twin could not observe (a gap, the resident out, the model unsure), and says so when its confidence is low.">Active alerts</h3>
+          <div id="alerts" class="chips"></div>
+          <div id="watching" class="watching"></div>
+        </aside>
+      </div>
+      <div id="tl-tip" class="tl-tip" role="tooltip" hidden></div>
+    </section>
+
+    <details class="panel" id="now-box">
+      <summary><h2 id="now-h">Now</h2><span class="sum" id="now-sum"></span></summary>
+      <div class="panel-body">
+        <div id="residents" class="tiles"></div>
+        <p class="hint">Provenance: <span class="prov observed">observed</span> came from a message,
+          <span class="prov estimated">estimated</span> is inferred (the activity model, the hall rule),
+          <span class="prov unknown">unknown</span> means the twin can't vouch for it.</p>
+      </div>
+    </details>
+
+    <details class="panel" id="daily-box">
+      <summary><h2 id="daily-h">Daily care</h2><span class="sum" id="daily-sum"></span></summary>
+      <div class="panel-body">
+        <p class="hint">One Madrid calendar day per resident (the day picked above); the night (20:00–10:00) belongs to
+          the morning's date. Each value names its source. The bar is the share of the time the twin could not observe
+          for that source: missing data is never counted as zero, so a count with unobserved time is "at least".</p>
+        <div id="daily" class="tiles"></div>
+      </div>
+    </details>
+
+    <details class="panel" id="trends-box">
+      <summary><h2 id="trends-h">Trends</h2><span class="sum" id="trends-sum"></span></summary>
+      <div class="panel-body">
+        <p class="legend" aria-hidden="true">
+          <span class="key"><span class="swatch s1"></span>user1</span>
+          <span class="key"><span class="swatch s2"></span>user2</span>
+          <span class="key"><span class="pt"></span>well observed</span>
+          <span class="key"><span class="pt hollow"></span>partly observed</span>
+          <span class="key"><span class="gapline"></span>gap: not computable, mostly unobserved, or (meals, medication) mostly out of home</span>
+        </p>
+        <p class="hint">The stored days, one chart per metric. A filled point is a day the twin recorded (≥ 90 %) and
+          could observe for that metric (&lt; 10 % unobserved); a hollow point and a dashed line mark a partly observed day,
+          whose count may be "at least". A gap is a day it could not compute, or could observe for less than half of it (the table
+          still lists those); never zero. Fifteen replay days only show the principle: a real trend needs months.</p>
+        <div id="trends" class="trend-grid"></div>
+      </div>
+    </details>
+
+    <details class="panel" id="dq-box">
+      <summary><h2 id="dq-h">Data quality</h2><span class="sum" id="dq-sum"></span></summary>
+      <div class="panel-body">
+        <p class="hint">The backend judges the data itself: home-wide outages, residents it can't see, and sensors silent for
+          longer than they ever were in training. The model's own warnings appear on each resident's tile under "Now".</p>
+        <div id="causes"></div>
+        <div id="observability" class="obs"></div>
+        <table class="sensors">
+          <thead><tr><th scope="col">Room</th><th scope="col">Sensor</th><th scope="col">On</th><th scope="col">Last value</th>
+            <th scope="col">Silent for</th><th scope="col">Stale after</th><th scope="col">Status</th></tr></thead>
+          <tbody id="sensors"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <details class="panel" id="history-box">
+      <summary><h2 id="history-h">Alert history</h2><span class="sum" id="history-sum"></span></summary>
+      <div class="panel-body">
+        <p class="hint">Every alert of the stored days, newest first, kept for preparing a visit: an alert that
+          was not confirmed later expires when the routine's next window opens, but stays here. The twin never acts on
+          its own; an alert holds itself back when the twin could not observe, and says so when its confidence is low.</p>
+        <div class="history-filter"><label for="history-user">Resident</label>
+          <select id="history-user"><option value="">all</option></select></div>
+        <div id="history" class="table-scroll"></div>
+        <h3 class="val-h" id="recent-summary">Recently resolved</h3>
+        <ul id="recent" class="recent"></ul>
+      </div>
+    </details>
+
+    <details class="panel evaluation" id="val-box">
+      <summary><h2 id="val-h">Validation</h2><span class="sum" id="val-sum"></span></summary>
+      <div class="panel-body">
+        <p class="eval-banner"><strong>Evaluation only — uses dataset labels a real home would not have.</strong>
+          It checks the twin against the recorded labels of the replay days; nothing here feeds the panels above,
+          the alerts or the stored metrics.</p>
+        <div id="validation"><p class="small muted">Loading…</p></div>
+      </div>
+    </details>
+  </main>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="trends.js"></script>
+  <script src="validation.js"></script>
+  <script src="timeline.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
