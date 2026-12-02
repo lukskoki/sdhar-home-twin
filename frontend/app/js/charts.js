@@ -20,11 +20,15 @@ const LANE = { act: 24, rooms: 7 * 14, hr: 64, steps: 34 };
 const DAY_L = 100;   // the label column: lane names on the left, heart rate ticks right-aligned beside the plot
 const DAY_R = 6;
 const GAP = 16;
+const STRIP = 14;   // the whole-day strip under a zoomed chart; its hit area reaches 7 px past it on both sides
 export const MIN_SPAN = 10;   // the narrowest stretch of the day the chart zooms to, in minutes
 /** a time of day for a range's end: 1440 is "24:00", not "00:00" */
-export const clockTo = (m) => (m >= 1440 ? "24:00" : clock(m));
+export const clockTo = (m) => (Math.round(m) >= 1440 ? "24:00" : clock(m));
 const TICKS = [1, 2, 5, 10, 15, 30, 60, 180, 240, 360, 720];   // minutes between time labels, finest first
-const kbd = { m: null };   // the keyboard's minute, kept across redraws (there is one day chart at a time)
+const kbd = { m: null, live: false };   // the keyboard's minute, and whether the keyboard was used last, kept across
+                                       // redraws (there is one day chart at a time)
+addEventListener("pointerdown", () => { kbd.live = false; }, true);
+const fine = { at: null, v: null };   // after a move: the exact view (between whole minutes) of the stretch in the address
 
 /** steps in bins of `size` minutes, from the band's daily counter ([minute, count] where it changed) */
 function stepBins(steps, size) {
@@ -40,27 +44,30 @@ function stepBins(steps, size) {
 const binFor = (span) => (span > 720 ? 60 : span > 240 ? 15 : span > 60 ? 5 : 1);
 
 /** the activity, room, heart rate and step count of one local day (minutes 0 to 1440), from `zoom[0]` to
- *  `zoom[1]` when zoomed. Drag across it (or use + and − on the focused chart) to zoom into a stretch;
- *  `onZoom([from, to])` or `onZoom(null)` (the whole day) asks the page to redraw it. `el.__busy()` is true
- *  while a drag is under way, and `onIdle()` follows a drag that zoomed nothing. */
-export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {}, onIdle = () => {} } = {}) {
+ *  `zoom[1]` when zoomed. Drag across it (or use + and − on the focused chart) to zoom into a stretch. Zoomed,
+ *  it moves along the day with a sideways scroll, a drag on the whole-day strip under it, or the arrows and
+ *  Page Up/Down. `onZoom([from, to])` or `onZoom(null)` (the whole day) asks the page to redraw it, and
+ *  `onView([from, to])` follows the view while it moves. `el.__busy()` is true while a drag or a move is under
+ *  way, and `onIdle()` follows one that left the address as it was. */
+export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {}, onIdle = () => {}, onView = () => {} } = {}) {
   const shown = res.shown_minutes ?? res.minutes ?? 1440;
-  const [v0, v1] = zoom || [0, 1440];
+  if (!zoom) fine.at = null;
+  let [v0, v1] = zoom && fine.at?.[0] === zoom[0] && fine.at[1] === zoom[1] ? fine.v : zoom || [0, 1440];
   const span = v1 - v0;
   const zoomed = span < 1440;
   const bin = binFor(span);
   const bins = stepBins(res.steps, bin);
-  const b0 = Math.floor(v0 / bin), b1 = Math.ceil(v1 / bin);   // the bins in view
   const bpmVals = (res.bpm || []).filter((v) => v != null);
   const lo = bpmVals.length ? Math.min(40, Math.floor(Math.min(...bpmVals) / 10) * 10) : 40;
   const hi = bpmVals.length ? Math.max(100, Math.ceil(Math.max(...bpmVals) / 10) * 10) : 100;
-  const stepMax = Math.max((100 * bin) / 60, 5, ...bins.slice(b0, b1));
+  const stepMax = Math.max((100 * bin) / 60, 5, ...bins);   // the day's tallest bar, so moving along never rescales them
   const at = (arr, m) => arr.find((s) => s.from <= m && m < s.to);
   const clipId = `day-clip-${String(res.user).replace(/[^\w-]/g, "")}`;
 
-  mount(el, (W) => {
+  const draw = (W) => {
     const L = DAY_L, PW = W - L - DAY_R;
     const x = (m) => L + ((m - v0) / span) * PW;
+    const b0 = Math.max(0, Math.floor(v0 / bin)), b1 = Math.min(bins.length, Math.ceil(v1 / bin));   // the bins in view
     let y = 0;
     const out = [];    // labels, grid and axes
     const plot = [];   // the data, clipped to the plot when zoomed
@@ -105,7 +112,7 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
     const bpm = res.bpm || [];
     const hp = [];
     let pen = false;
-    for (let i = Math.max(0, v0 - 1); i < Math.min(bpm.length, v1 + 1); i++) {
+    for (let i = Math.max(0, Math.floor(v0) - 1); i < Math.min(bpm.length, Math.ceil(v1) + 1); i++) {
       const v = bpm[i];
       if (v == null) { pen = false; continue; }
       hp.push(`${pen ? "L" : "M"}${x(i + 0.5).toFixed(1)},${yHr(v).toFixed(1)}`);
@@ -133,17 +140,41 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
       const anchor = xx - L < 18 ? "start" : L + PW - xx < 18 ? "end" : "middle";
       out.push(`<text x="${xx.toFixed(1)}" y="${y + 12}" text-anchor="${anchor}">${clockTo(m)}</text>`);
     }
-    const H = y + 18;
+    let H = y + 18;
     if (nowMin != null && nowMin >= v0 && nowMin <= v1) {
       out.push(`<line class="now-line" x1="${x(nowMin)}" x2="${x(nowMin)}" y1="-4" y2="${y}"/>`);
     }
     out.push(`<rect class="zoom-sel" x="0" y="0" width="0" height="${y}" visibility="hidden"/>`);
     out.push(`<line class="cross" x1="0" x2="0" y1="0" y2="${y}" visibility="hidden"/>`);
     out.push(`<rect class="hit" x="${L}" y="0" width="${PW}" height="${y}"/>`);
+
+    // zoomed: the whole day in a strip, with a box on the stretch in view (at least 8 px wide, 24 px to grab).
+    // The rest of the strip is not dimmed: paler colours mean an unsure estimate in this chart.
+    if (zoomed) {
+      const sy = H + 8;
+      const ox = (m) => L + (m / 1440) * PW;
+      label("Whole day", sy, STRIP);
+      const ww = Math.max(8, ox(v1) - ox(v0));
+      const wx = Math.max(L, Math.min(L + PW - ww, (ox(v0) + ox(v1) - ww) / 2));
+      const gw = Math.max(24, ww), gx = Math.max(L, Math.min(L + PW - gw, wx + (ww - gw) / 2));
+      const ov = [`<rect class="lane-bg" x="${L}" y="${sy}" width="${PW}" height="${STRIP}" rx="3"/>`];
+      for (const s of res.activity || []) {
+        ov.push(`<rect class="${groupClass(s.group)}" x="${ox(s.from).toFixed(1)}" y="${sy}" width="${Math.max(0.5, ox(s.to) - ox(s.from)).toFixed(1)}" height="${STRIP}"/>`);
+      }
+      const win = `x="${wx.toFixed(1)}" y="${sy - 2}" width="${ww.toFixed(1)}" height="${STRIP + 4}" rx="3"`;
+      ov.push(`<rect class="ov-halo" ${win}/>`, `<rect class="ov-window" ${win}/>`,
+        `<rect class="ov-hit" x="${L}" y="${sy - 7}" width="${PW}" height="${STRIP + 14}"/>`,
+        `<rect class="ov-grip" x="${gx.toFixed(1)}" y="${sy - 7}" width="${gw.toFixed(1)}" height="${STRIP + 14}"/>`);
+      out.push(`<g class="ov">${ov.join("")}</g>`);
+      H = sy + STRIP + 8;
+    }
     return `<svg viewBox="0 -6 ${W} ${H + 6}" width="${W}" height="${H + 6}" role="img" aria-label="${esc(summary(res))}">`
       + `<defs><clipPath id="${clipId}"><rect x="${L}" y="-6" width="${PW}" height="${H + 6}"/></clipPath></defs>`
       + `<g clip-path="url(#${clipId})">${plot.join("")}</g>${out.join("")}</svg>`;
-  }, () => { if (document.activeElement === el && el.matches(":focus-visible")) keyCursor(); });
+  };
+
+  let width = 0;
+  mount(el, (W) => { width = W; return draw(W); }, () => { if (document.activeElement === el && kbd.live) keyCursor(); });
 
   // ---- where things are: the plot's box on screen, the minute at an x and the x of a minute
   const box = () => {
@@ -180,8 +211,8 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
     if (inside) readout(m, cx, cy); else hideTip();
   };
 
-  /** a stretch from two minutes: on 5 minutes from the whole day (a pixel is over a minute there), on the
-      minute when zoomed, at least MIN_SPAN long, inside the day */
+  // ---- zooming: a stretch from two minutes, on 5 minutes from the whole day (a pixel is over a minute
+  // there), on the minute when zoomed, at least MIN_SPAN long, inside the day
   const snap = span > 360 ? 5 : 1;
   const stretch = (ma, mb) => {
     let m0 = Math.round(Math.min(ma, mb) / snap) * snap, m1 = Math.round(Math.max(ma, mb) / snap) * snap;
@@ -190,21 +221,79 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
     if (m1 > 1440) { m0 -= m1 - 1440; m1 = 1440; }
     return [m0, m1];
   };
+  let saveT = null;      // a move waiting to go into the address
+  let unsaved = false;   // the view has moved since the address was written
+  /** a new stretch, or the whole day (null), for the page to draw */
+  const ask = (z) => { clearTimeout(saveT); saveT = null; unsaved = false; fine.at = null; onZoom(z); };
+  /** zoom to [m0, m1]; false when that is the view already */
   const zoomTo = ([m0, m1]) => {
-    if (m0 <= 0 && m1 >= 1440) { if (zoomed) onZoom(null); return; }
-    if (m0 !== v0 || m1 !== v1) onZoom([m0, m1]);
+    const whole = m0 <= 0 && m1 >= 1440;
+    if (whole ? !zoomed : m0 === v0 && m1 === v1) return false;
+    ask(whole ? null : [m0, m1]);
+    return true;
   };
 
-  // ---- the pointer: hover reads a minute, a drag marks a stretch and zooms into it, a tap (touch) reads a minute
-  let drag = null;   // { px, m, id, moved } while the button or finger is down
-  el.__busy = () => drag != null;
+  // ---- moving along the day when zoomed: the chart moves at once, the address follows when the move ends
+  let raf = 0;
+  let ptr = null;      // where the pointer last was over the chart: { x, y, strip }
+  let pan = null;      // a press on the strip: { id, off }, off being the minute held less the view's start
+  let drag = null;     // a press on the chart: { px, m, id, moved }; a drag marks a stretch to zoom into
+  let pressed = null;  // where the last press began, "chart" or "strip" (the pointer is held by the chart, so a
+                       // double-click's target never says)
+  el.__busy = () => drag != null || pan != null || saveT != null;
+  const render = () => {
+    raf = 0;
+    if (!width || !el.isConnected) return;
+    el.innerHTML = draw(width);
+    onView([v0, v1]);
+    const b = box();
+    if (!b || pan) return;
+    if (kbd.live) keyCursor();
+    else if (ptr && !ptr.strip) pointAt(b, ptr.x - b.r.left, ptr.x, ptr.y);
+  };
+  /** the view to start at minute a, inside the day; false when it starts there already */
+  const moveTo = (a) => {
+    a = Math.max(0, Math.min(1440 - span, a));
+    if (Math.abs(a - v0) < 1e-6) return false;
+    v0 = a; v1 = a + span; unsaved = true;
+    raf ||= requestAnimationFrame(render);
+    return true;
+  };
+  /** the view into the address, in whole minutes; the exact view is kept for the redraw that follows */
+  const save = () => {
+    clearTimeout(saveT); saveT = null;
+    if (!el.isConnected) return;
+    if (!unsaved) { onIdle(); return; }
+    unsaved = false;
+    const r0 = Math.round(v0);
+    fine.at = [r0, r0 + span]; fine.v = [v0, v1];
+    if (zoom && r0 === zoom[0]) onIdle(); else onZoom([r0, r0 + span]);
+  };
+  const saveSoon = (ms) => { clearTimeout(saveT); saveT = setTimeout(save, ms); };
+  const panTip = (e) => showTip(`<strong>${clock(v0)} to ${clockTo(v1)}</strong>`, e.clientX, e.clientY);
 
+  // ---- the pointer: hover reads a minute, a drag marks a stretch and zooms into it, a tap (touch) reads a
+  // minute. On the strip, a press beside the box brings the box there and a drag moves it.
   el.onpointerdown = (e) => {
     if (e.button !== 0 || !e.target.closest?.("svg")) return;
     const b = box();
     if (!b) return;
     const px = e.clientX - b.r.left;
+    pressed = "chart";
+    if (zoomed && e.target.closest(".ov")) {
+      pressed = "strip";
+      clearTimeout(saveT); saveT = null;   // a move still waiting is saved when this press ends
+      const m = ((px - b.L) / b.PW) * 1440;
+      if (!e.target.closest(".ov-grip")) moveTo(m - span / 2);
+      pan = { id: e.pointerId, off: m - v0 };
+      el.classList.add("is-panning");
+      el.setPointerCapture?.(e.pointerId);
+      showCross(b, 0, false);
+      panTip(e);
+      return;
+    }
     if (px < b.L || px > b.L + b.PW) return;
+    clearTimeout(saveT); saveT = null;
     drag = { px, m: minuteAt(b, px), id: e.pointerId, moved: false };
     el.setPointerCapture?.(e.pointerId);
   };
@@ -212,7 +301,13 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
     const b = box();
     if (!b) return;
     const px = e.clientX - b.r.left;
-    if (!drag) { pointAt(b, px, e.clientX, e.clientY); return; }
+    if (pan) { moveTo(((px - b.L) / b.PW) * 1440 - pan.off); panTip(e); return; }
+    if (!drag) {
+      kbd.live = false;
+      ptr = { x: e.clientX, y: e.clientY, strip: !!e.target.closest?.(".ov") };
+      if (ptr.strip) { showCross(b, 0, false); hideTip(); } else pointAt(b, px, e.clientX, e.clientY);
+      return;
+    }
     if (!drag.moved && Math.abs(px - drag.px) < 6) return;
     drag.moved = true;
     const a = Math.max(b.L, Math.min(drag.px, px)), z = Math.min(b.L + b.PW, Math.max(drag.px, px));
@@ -223,59 +318,95 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
     showTip(`<strong>${clock(m0)} to ${clockTo(m1)}</strong><div class="tip-row"><span>${esc(minutes(m1 - m0))}</span><span>Let go to zoom in</span></div>`, e.clientX, e.clientY);
   };
   const endDrag = (e, apply) => {
-    if (!drag) return;
     const d = drag;
     drag = null;
     try { el.releasePointerCapture?.(d.id); } catch { /* already released */ }
     const b = box();
     b?.svg.querySelector(".zoom-sel")?.setAttribute("visibility", "hidden");
     hideTip();
-    if (apply && b && d.moved) { zoomTo(stretch(d.m, minuteAt(b, e.clientX - b.r.left))); return; }
-    if (apply && b && e.pointerType !== "mouse") pointAt(b, e.clientX - b.r.left, e.clientX, e.clientY);
-    onIdle();
+    if (apply && b && d.moved && zoomTo(stretch(d.m, minuteAt(b, e.clientX - b.r.left)))) return;
+    if (apply && b && !d.moved && e.pointerType !== "mouse") pointAt(b, e.clientX - b.r.left, e.clientX, e.clientY);
+    save();
   };
-  el.onpointerup = (e) => endDrag(e, true);
-  el.onpointercancel = (e) => endDrag(e, false);
+  const endPan = () => {
+    const p = pan;
+    pan = null;
+    try { el.releasePointerCapture?.(p.id); } catch { /* already released */ }
+    el.classList.remove("is-panning");
+    hideTip();
+    save();
+  };
+  el.onpointerup = (e) => { if (pan) endPan(); else if (drag) endDrag(e, true); };
+  el.onpointercancel = (e) => { if (pan) endPan(); else if (drag) endDrag(e, false); };
   el.onpointerleave = () => {
-    if (drag) return;
+    if (drag || pan) return;
+    ptr = null;
     hideTip();
     el.querySelector(".cross")?.setAttribute("visibility", "hidden");
   };
-  el.ondblclick = () => { if (zoomed) onZoom(null); };
+  el.ondblclick = () => { if (zoomed && pressed !== "strip") ask(null); };
 
-  // ---- the keyboard: arrows, Home and End move a minute along the view, + and − zoom around it, Escape
-  // shows the whole day
+  // a sideways scroll (two fingers on a trackpad, or Shift and the wheel) moves a zoomed chart along the day;
+  // an up-and-down scroll still scrolls the page
+  el.onwheel = (e) => {
+    if (!zoomed || e.ctrlKey) return;
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    if (!d) return;
+    e.preventDefault();   // the page never scrolls sideways here, and the browser never swipes back a page
+    const b = box();
+    if (!b || drag || pan) return;
+    kbd.live = false;
+    ptr = { x: e.clientX, y: e.clientY, strip: !!e.target.closest?.(".ov") };
+    moveTo(v0 + ((d * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? b.PW : 1)) / b.PW) * span);
+    saveSoon(300);
+  };
+
+  // ---- the keyboard: the arrows, Home and End move a minute along the view (a zoomed view follows the
+  // arrows past its edges), Page Up and Page Down move a zoomed view by its width, + and − zoom around the
+  // minute, Escape shows the whole day
   function keyCursor() {
     const b = box();
     if (!b) return;
-    const last = Math.max(v0, Math.min(v1, shown) - 1);
-    if (kbd.m == null || kbd.m < v0 || kbd.m > last) kbd.m = nowMin != null && nowMin >= v0 && nowMin <= v1 ? Math.max(v0, Math.min(last, nowMin - 1)) : Math.round((v0 + last) / 2);
+    const first = Math.ceil(v0 - 0.5), last = Math.max(first, Math.min(Math.floor(v1 - 0.5), shown - 1));
+    if (kbd.m == null || kbd.m < first || kbd.m > last) kbd.m = nowMin != null && nowMin >= v0 && nowMin <= v1 ? Math.max(first, Math.min(last, nowMin - 1)) : Math.round((first + last) / 2);
     const px = xAt(b, kbd.m + 0.5);
     showCross(b, px, true);
     readout(kbd.m, b.r.left + px, b.r.top + 24);
   }
-  el.onfocus = () => { if (el.matches(":focus-visible")) keyCursor(); };
+  el.onfocus = () => { if (el.matches(":focus-visible")) { kbd.live = true; keyCursor(); } };
   el.onblur = () => { hideTip(); el.querySelector(".cross")?.setAttribute("visibility", "hidden"); };
   el.onkeydown = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const last = Math.max(v0, Math.min(v1, shown) - 1);
+    const first = Math.ceil(v0 - 0.5), last = Math.max(first, Math.min(Math.floor(v1 - 0.5), shown - 1));
+    const end = Math.max(0, Math.min(1440, shown) - 1);   // the day's last minute with data
     const step = Math.max(1, Math.round(span / 48));
-    const m = kbd.m ?? Math.round((v0 + last) / 2);
+    const m = kbd.m ?? Math.round((first + last) / 2);
     const around = (s) => {   // zoom to a span of s minutes, keeping the minute at the same place
       s = Math.max(MIN_SPAN, Math.min(1440, Math.round(s)));
       const a = Math.max(0, Math.min(1440 - s, Math.round(m - ((m - v0) / span) * s)));
       zoomTo([a, a + s]);
     };
-    if (e.key === "ArrowLeft") kbd.m = Math.max(v0, m - step);
-    else if (e.key === "ArrowRight") kbd.m = Math.min(last, m + step);
-    else if (e.key === "Home") kbd.m = v0;
+    const go = (n) => {   // the minute to n, and a zoomed view along with it when n is outside the view
+      kbd.m = Math.max(0, Math.min(end, n));
+      if (kbd.m < first) moveTo(kbd.m);
+      else if (kbd.m > Math.floor(v1 - 0.5)) moveTo(kbd.m + 1 - span);
+    };
+    if (e.key === "ArrowLeft") go(m - step);
+    else if (e.key === "ArrowRight") go(m + step);
+    else if (e.key === "Home") kbd.m = first;
     else if (e.key === "End") kbd.m = last;
-    else if (e.key === "+" || e.key === "=") { kbd.m = m; around(span / 2); }
+    else if (zoomed && (e.key === "PageUp" || e.key === "PageDown")) {
+      const from = v0;
+      moveTo(v0 + (e.key === "PageUp" ? -span : span));
+      kbd.m = Math.max(0, Math.min(end, Math.round(m + v0 - from)));
+    } else if (e.key === "+" || e.key === "=") { kbd.m = m; around(span / 2); }
     else if (e.key === "-" || e.key === "_") { kbd.m = m; around(span * 2); }
-    else if (e.key === "Escape" && zoomed) onZoom(null);
+    else if (e.key === "Escape" && zoomed) ask(null);
     else return;
     e.preventDefault();
-    keyCursor();
+    kbd.live = true;
+    if (unsaved) saveSoon(500);
+    if (!raf && el.isConnected) keyCursor();
   };
 }
 

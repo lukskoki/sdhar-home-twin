@@ -121,6 +121,15 @@
 .chart .zoom-sel { fill: var(--accent); fill-opacity: 0.12; stroke: var(--accent-line); stroke-width: 1; pointer-events: none; }
 .panel-head .zoom-reset { margin-block: -8px; }   /* the head keeps its height when the button comes and goes */
 .day-chart { user-select: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom; border-radius: 4px; }
+/* the whole-day strip under a zoomed chart: the stretch in view in an accent box, with a surface halo so it
+   shows on any activity colour */
+.chart .ov-halo { fill: none; stroke: var(--surface); stroke-width: 5; pointer-events: none; }
+.chart .ov-window { fill: none; stroke: var(--accent-text); stroke-width: 2; pointer-events: none; }
+.chart .ov-hit { fill: transparent; cursor: pointer; }
+.chart .ov-grip { fill: transparent; cursor: grab; }
+.chart .ov { touch-action: none; }
+.day-chart.is-panning, .day-chart.is-panning * { cursor: grabbing; }
+.day-chart.is-panning .ov-window { stroke-width: 3; }
 .chart-grow { transform-origin: bottom; animation: t-grow-y var(--dur-slow) var(--ease-out); transform-box: fill-box; }
 
 .g-sleep { fill: var(--g-sleep); background: var(--g-sleep); } .g-food { fill: var(--g-food); background: var(--g-food); }

@@ -300,7 +300,9 @@ function drawToday(d) {
     body += `<p class="note">Activities of 5 minutes or more${zoom ? ` that overlap ${span}` : ""}. Shorter ones show in the chart.</p>`;
   } else {
     body = `${legendHtml()}<div class="chart day-chart" id="day-chart" data-v="${d.user}-${d.dayAt}" data-key="day-chart" tabindex="0" role="group" aria-label="Today, minute by minute" aria-describedby="day-chart-help"></div>
-      <p class="note" id="day-chart-help">Room from the wristband's Bluetooth, heart rate and steps from the wristband. The dashed line is now. Point at the chart to read a minute, and drag across it to zoom in. On the keyboard: the arrows, + and − to zoom, Escape for the whole day.</p>`;
+      <p class="note" id="day-chart-help">Room from the wristband's Bluetooth, heart rate and steps from the wristband. The dashed line is now. ${zoom
+        ? "Point at the chart to read a minute and drag across it to zoom in further. To move along the day, scroll sideways (Shift and the wheel on a mouse) or drag the box in the Whole day strip. On the keyboard: the arrows and Page Up or Down to move, + and − to zoom, Escape for the whole day."
+        : "Point at the chart to read a minute, and drag across it to zoom in. On the keyboard: the arrows, + and − to zoom, Escape for the whole day."}</p>`;
   }
   if (!patch(el, head + body)) return;
   if (d.dayError) bindRetry(el, () => loadDay(d, true));
@@ -311,6 +313,10 @@ function drawToday(d) {
       zoom,
       onZoom: (z) => setZoom(d, z),
       onIdle: () => { if (d.todayPending) drawToday(d); },
+      onView: ([a, b]) => {   // the head follows the chart while it moves along the day
+        const aside = q(d, "#today .panel-aside");
+        if (aside) aside.textContent = `${clock(a)} to ${clockTo(b)} · ${longDay(d.state.now)}`;
+      },
     });
   }
   $$("[data-today]", el).forEach((b) => {
