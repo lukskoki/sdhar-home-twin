@@ -113,6 +113,18 @@ def test_a_meal_minute_out_of_home_is_not_counted_and_the_note_says_why():
     assert "at least: part of the day was out of home or unobserved" in m["note"]
 
 
+def test_an_outing_separates_two_meals():
+    """Lunch, a few minutes getting ready, 4 h out of home, dinner: two meals, not one."""
+    rows = whole_record(activity="RELAX")
+    put(rows, utc(11), utc(11, 20), activity="EAT")
+    put(rows, utc(11, 20), utc(11, 26), activity="DRESS")
+    put(rows, utc(11, 26), utc(15, 30), activity="OUT HOME", room="away")
+    put(rows, utc(15, 30), utc(15, 35), activity="RELAX")
+    put(rows, utc(15, 35), utc(16), activity="EAT")
+    m = compute(rows)["metrics"]["meals"]
+    assert m["value"] == 2 and m["times"] == ["13:00", "17:35"] and m["minutes"] == [20, 25]
+
+
 def test_the_labels_side_counts_meals_out_of_home():
     rows = whole_record(activity="OUT HOME", room="away")
     put(rows, utc(13), utc(13, 30), activity="EAT", room="away")

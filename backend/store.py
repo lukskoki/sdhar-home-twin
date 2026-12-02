@@ -48,13 +48,13 @@ CREATE TABLE IF NOT EXISTS health (
   start TEXT NOT NULL, detected_at TEXT, end_ts TEXT, reading TEXT, last_room TEXT,
   PRIMARY KEY (run_id, kind, user, sensor, start));
 CREATE TABLE IF NOT EXISTS alerts (
-  id TEXT PRIMARY KEY, run_id INTEGER, kind TEXT, level TEXT, severity TEXT, title TEXT, text TEXT,
+  id TEXT NOT NULL, run_id INTEGER NOT NULL, kind TEXT, level TEXT, severity TEXT, title TEXT, text TEXT,
   confidence TEXT, reasons TEXT, user TEXT, sensor TEXT, activity TEXT, since TEXT, deadline TEXT,
-  raised_at TEXT, status TEXT, resolved_at TEXT, resolution TEXT);
+  raised_at TEXT, status TEXT, resolved_at TEXT, resolution TEXT, PRIMARY KEY (id, run_id));
 CREATE TABLE IF NOT EXISTS occurrences (
   routine_id TEXT NOT NULL, start TEXT NOT NULL, run_id INTEGER, user TEXT, activity TEXT, level TEXT,
   deadline TEXT, status TEXT, seen INTEGER, seen_min INTEGER, confidence TEXT, reasons TEXT,
-  evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (routine_id, start));
+  evaluated_at TEXT, seen_later_at TEXT, PRIMARY KEY (run_id, routine_id, start));
 CREATE TABLE IF NOT EXISTS daily (
   user TEXT NOT NULL, date TEXT NOT NULL, run_id INTEGER NOT NULL, coverage REAL NOT NULL, computed_at TEXT,
   metrics TEXT NOT NULL, metrics_version TEXT, PRIMARY KEY (user, date));
@@ -88,12 +88,16 @@ def _upsert(table: str, key: list[str], cols: list[str]) -> str:
 
 LEDGER_OBS = _upsert("ledger", ["run_id", "user", "minute"], OBS_COLS)
 LEDGER_EST = _upsert("ledger", ["run_id", "user", "minute"], EST_COLS)
-ALERT_COLS = ["run_id", "kind", "level", "severity", "title", "text", "confidence", "reasons", "user", "sensor",
+ALERT_COLS = ["kind", "level", "severity", "title", "text", "confidence", "reasons", "user", "sensor",
               "activity", "since", "deadline", "raised_at", "status", "resolved_at", "resolution"]
-ALERTS = _upsert("alerts", ["id"], ALERT_COLS)
-OCC_COLS = ["run_id", "user", "activity", "level", "deadline", "status", "seen", "seen_min", "confidence", "reasons",
+# an alert's id is the same in every run (routine@date, gap kind:start): the run is part of the key,
+# so a later run (a seek back) adds its own row and never takes over an earlier run's alert
+ALERTS = _upsert("alerts", ["id", "run_id"], ALERT_COLS)
+OCC_COLS = ["user", "activity", "level", "deadline", "status", "seen", "seen_min", "confidence", "reasons",
             "evaluated_at", "seen_later_at"]
-OCCURRENCES = _upsert("occurrences", ["routine_id", "start"], OCC_COLS)
+OCCURRENCES = _upsert("occurrences", ["run_id", "routine_id", "start"], OCC_COLS)
+# tables whose primary key gained run_id: an older database is rebuilt on open (rows kept)
+REKEYED = {"alerts": ["id", "run_id"], "occurrences": ["run_id", "routine_id", "start"]}
 # the coverage guard (D6) holds only between rows of the same metrics version: a row computed with
 # other metric definitions (an older backend) is always replaced
 DAILY = ("INSERT INTO daily (user, date, run_id, coverage, computed_at, metrics, metrics_version) "
@@ -109,6 +113,7 @@ class Store:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = connect(self.path)
+        self.rekey()
         self.conn.executescript(SCHEMA)
         for table, cols in MIGRATIONS.items():
             have = {r[1] for r in self.conn.execute(f"PRAGMA table_info({table})")}
@@ -146,7 +151,7 @@ class Store:
                                     iso(a.deadline), iso(a.raised_at), a.status, iso(a.resolved_at), a.resolution)
                                    for a in o.alerts])
         if o.occurrences:
-            c.executemany(OCCURRENCES, [(x.routine_id, iso(x.start), run, x.user, x.activity, x.level, iso(x.deadline),
+            c.executemany(OCCURRENCES, [(run, x.routine_id, iso(x.start), x.user, x.activity, x.level, iso(x.deadline),
                                          x.status, x.seen, x.seen_min, x.confidence, json.dumps(list(x.reasons)),
                                          iso(x.evaluated_at), iso(x.seen_later_at)) for x in o.occurrences])
         self.pending += len(o.closed_minutes) + len(o.estimates) + len(gaps) + len(o.alerts) + int(o.new_run)
@@ -162,6 +167,23 @@ class Store:
             "WHERE status = 'active' AND run_id < ?", (RUN_ENDED, run_id))
         self.pending += cur.rowcount
         return cur.rowcount
+
+    def rekey(self) -> None:
+        """Rebuild a table of an older database whose primary key lacks run_id, keeping its rows."""
+        for table, key in REKEYED.items():
+            info = self.conn.execute(f"PRAGMA table_info({table})").fetchall()
+            if not info:
+                continue
+            pk = [r[1] for r in sorted((r for r in info if r[5]), key=lambda r: r[5])]
+            if pk == key:
+                continue
+            cols = [r[1] for r in info]
+            self.conn.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
+            self.conn.executescript(SCHEMA)
+            self.conn.execute(f"INSERT OR REPLACE INTO {table} ({', '.join(cols)}) SELECT {', '.join(cols)} FROM {table}_old "
+                              "WHERE run_id IS NOT NULL")
+            self.conn.execute(f"DROP TABLE {table}_old")
+        self.conn.commit()
 
     def ledger(self, run_id: int, user: str, start: datetime, end: datetime) -> list[dict]:
         """The ledger rows of one run and resident with start <= minute < end, minute as a datetime."""

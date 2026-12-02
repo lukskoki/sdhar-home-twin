@@ -202,13 +202,20 @@ def monitoring(routines, user: str, activity: str, rules: MetricRules) -> dict:
 
 # ---- episodes ----
 
-def runs(mins: list[datetime], hit, miss, merge_gap: int, min_len: int) -> list[tuple[datetime, datetime, int]]:
+def runs(mins: list[datetime], hit, miss, merge_gap: int, min_len: int,
+         breaks=None) -> list[tuple[datetime, datetime, int]]:
     """Runs of minutes where hit(m) holds, as (first minute, end, hit minutes). A run ends after more
-    than merge_gap minutes where miss(m) holds; minutes neither hit nor miss (the model unsure, not
-    recorded) never break a run. Runs with fewer than min_len hit minutes are dropped."""
+    than merge_gap minutes where miss(m) holds, and at once at a minute where breaks(m) holds (out of
+    home: a meal before an outing and one after it are two meals); other minutes neither hit nor miss
+    (the model unsure, not recorded) never break a run. Runs with fewer than min_len hit minutes are
+    dropped."""
     out, cur, gap = [], None, 0
     for m in mins:
-        if hit(m):
+        if breaks is not None and breaks(m):
+            if cur is not None:
+                out.append(tuple(cur))
+                cur, gap = None, 0
+        elif hit(m):
             if cur is None:
                 cur = [m, m + ONE_MIN, 0]
             cur[1], cur[2], gap = m + ONE_MIN, cur[2] + 1, 0
@@ -276,7 +283,9 @@ def episodes(rows: dict, day: list[datetime], activity: str, merge_gap: int, min
     out_min = sum(whereabouts(rows.get(m)) in OUT for m in day) if out_unobserved else 0
     act = {m: None if out_unobserved and whereabouts(rows.get(m)) in OUT else ml_activity(rows.get(m))
            for m in day}
-    rs = runs(day, lambda m: act[m] == activity, lambda m: act[m] not in (None, activity), merge_gap, min_len)
+    away = {m for m in day if whereabouts(rows.get(m)) in OUT} if out_unobserved else set()
+    rs = runs(day, lambda m: act[m] == activity, lambda m: act[m] not in (None, activity), merge_gap, min_len,
+              breaks=lambda m: m in away)
     unobs = sum(a is None for a in act.values())
     note = count_note(len(rs), unobs)
     if note and out_min:
