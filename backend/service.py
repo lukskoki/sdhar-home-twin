@@ -25,6 +25,12 @@ from backend.twin.transition import transition
 
 log = logging.getLogger("backend")
 
+# The replay sends its clock twice a real second, paused or not (docs/mqtt.md). The twin's own rules
+# run on simulated time, which only moves when a message arrives, so they cannot notice that the
+# feed itself has stopped (replay or broker down): simulated time just freezes. The watchdog does
+# that on real time: no message for FEED_STALL_S real seconds = the feed is stalled.
+FEED_STALL_S = 10.0
+
 
 def metrics_tail(limits: Limits, refresh_every: timedelta) -> timedelta:
     """How long after a local day ends its stored metrics can still change: its last estimates
@@ -45,8 +51,12 @@ def refresh_dates(now, tail: timedelta) -> list:
 
 
 class TwinService:
-    def __init__(self, limits: Limits, store: Store, broker: Broker | None = None, settings: dict | None = None):
+    def __init__(self, limits: Limits, store: Store, broker: Broker | None = None, settings: dict | None = None,
+                 wall=time.monotonic):
         self.limits, self.store, self.broker = limits, store, broker
+        self.wall = wall                      # real time, for the feed watchdog only (never the twin's rules)
+        self.last_feed = None                 # wall time of the last message read
+        self.feed_stalled = False
         settings = settings or {}
         self.rules = metrics.MetricRules.from_settings(settings)
         self.refresh_every = timedelta(minutes=float(settings.get("metrics", {}).get("refresh_every_min", 30)))
@@ -80,12 +90,14 @@ class TwinService:
 
     def start(self) -> "TwinService":
         threading.Thread(target=self._work, name="backend-worker", daemon=True).start()
+        threading.Thread(target=self._watch_feed, name="backend-feed-watchdog", daemon=True).start()
         if self.conn is not None:
             self.conn.start()
         return self
 
     def handle(self, topic: str, payload) -> str:
         """One MQTT message. Returns what it was: a message kind, 'ignored' or 'truth'."""
+        self.feed_seen()
         msg = parse(topic, payload, self.topics)
         if msg is None:
             self.ignored += 1
@@ -147,6 +159,28 @@ class TwinService:
                 self.publisher.metrics(stored)
         return stored
 
+    def feed_seen(self) -> None:
+        self.last_feed = self.wall()
+        if self.feed_stalled:
+            self.feed_stalled = False
+            log.info("feed back: messages arrive again")
+
+    def check_feed(self) -> bool:
+        """True while the feed is stalled: no message for FEED_STALL_S real seconds since the first one."""
+        if self.last_feed is None:
+            return False
+        age = self.wall() - self.last_feed
+        if age >= FEED_STALL_S and not self.feed_stalled:
+            self.feed_stalled = True
+            log.warning("feed stalled: no message for %.0f s (replay or broker down?); the twin's time is frozen at %s",
+                        age, self.state.now)
+        return self.feed_stalled
+
+    def _watch_feed(self) -> None:
+        while True:
+            time.sleep(1.0)
+            self.check_feed()
+
     def _work(self) -> None:
         while True:
             topic, payload = self.queue.get()
@@ -171,4 +205,7 @@ class TwinService:
                 "published": None if self.publisher is None else self.publisher.sent,
                 "mqtt": None if self.conn is None else {"broker": f"{self.broker.host}:{self.broker.port}",
                                                         "connected": self.conn.connected.is_set()},
+                "feed": {"stalled": self.check_feed(),
+                         "last_message_s_ago": None if self.last_feed is None else round(self.wall() - self.last_feed, 1),
+                         "stall_after_s": FEED_STALL_S},
                 "db": str(self.store.path), "uptime_s": round(time.time() - self.started)}
