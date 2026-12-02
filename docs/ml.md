@@ -59,6 +59,7 @@ def on_message(client, userdata, msg):
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_message = on_message
+client.username_pw_set("viewer", "viewer")     # read only (docs/broker.md)
 client.connect("localhost", 1883)              # "broker" from inside docker compose
 client.subscribe("home/residents/+/activity")
 client.loop_forever()
@@ -69,7 +70,8 @@ And in Node.js (the `mqtt` package):
 ```js
 import mqtt from "mqtt";
 
-const client = mqtt.connect("mqtt://localhost:1883");   // mqtt://broker:1883 inside docker compose
+const client = mqtt.connect("mqtt://localhost:1883",    // mqtt://broker:1883 inside docker compose
+  { username: "viewer", password: "viewer" });           // read only (docs/broker.md)
 client.on("connect", () => client.subscribe("home/residents/+/activity"));
 client.on("message", (topic, payload) => {
   const e = JSON.parse(payload.toString());
@@ -77,8 +79,8 @@ client.on("message", (topic, payload) => {
 });
 ```
 
-A browser cannot speak plain MQTT. It needs a WebSocket listener on the broker (the Mosquitto
-stand-in has none), or the backend in between.
+A browser cannot speak plain MQTT. It connects over WebSockets instead, to `ws://localhost:9001`
+with the same login ([broker.md](broker.md#connect)).
 
 ## Read them over HTTP
 
@@ -155,7 +157,7 @@ BLE and wristband events take the resident as `sensor_id` and `presence`, `bpm` 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MQTT_HOST`, `MQTT_PORT` | `broker`, `1883` | the broker; without `MQTT_HOST` it only answers over HTTP |
-| `MQTT_USERNAME`, `MQTT_PASSWORD` | (none) | if the broker asks for them |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | (none; `ml` in docker compose) | the login on the broker ([broker.md](broker.md)) |
 | `MQTT_PREFIX` | `home` | the first part of every topic |
 | `MQTT_RETAIN` | `1` | the broker keeps each resident's newest estimate for late subscribers |
 | `ML_PORT` | `8010` | the HTTP port |
@@ -171,7 +173,7 @@ follow the Python setup in [ml/README.md](../ml/README.md) (download the 62 days
 
 | You see | Check |
 | --- | --- |
-| no estimates | is the replay running and not paused? In `curl localhost:8010/health`, `events_received` should grow and `mqtt.connected` be `true` |
+| no estimates | is the replay running and not paused? In `curl localhost:8010/health`, `events_received` should grow and `mqtt.connected` be `true` (if not, `docker compose logs broker` says whether the login was refused) |
 | `short history` in the warnings | normal for 240 simulated minutes after the start or a seek |
 | `no data` | nothing arrived for 30 minutes: a gap in the recording |
 | `sensor v1 silent for ...` | that sensor stopped reporting in the recording (the bed sensor v1, from day 58) |

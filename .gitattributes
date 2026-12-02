@@ -1,0 +1,2 @@
+# the broker image runs these files in Linux, whatever the checkout
+broker/* text eol=lf

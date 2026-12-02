@@ -70,7 +70,8 @@ From code, for example a pause button in the backend (Python, paho-mqtt):
 import json
 import paho.mqtt.publish as publish
 
-publish.single("home/replay/control", json.dumps({"action": "pause"}), hostname="broker")
+publish.single("home/replay/control", json.dumps({"action": "pause"}), hostname="broker",
+               auth={"username": "operator", "password": "operator"})   # only operator may (docs/broker.md)
 ```
 
 ## Timing rules
@@ -100,7 +101,7 @@ Set these in the `environment` of `replay` in `docker-compose.yml`. `REPLAY_SPEE
 | `REPLAY_TRUTH` | `1` | also publish the true activity |
 | `REPLAY_FETCH` | `1` | download and prepare missing days on start |
 | `MQTT_HOST`, `MQTT_PORT` | `broker`, `1883` | the broker |
-| `MQTT_USERNAME`, `MQTT_PASSWORD` | (none) | if the broker asks for them |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | (none; `replay` in docker compose) | the login on the broker ([broker.md](broker.md)) |
 | `MQTT_PREFIX` | `home` | the first part of every topic |
 
 Keep `REPLAY_DAYS` within 48-62 when showing how well the twin works. The model was trained on days

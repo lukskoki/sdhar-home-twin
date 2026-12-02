@@ -1,35 +1,55 @@
 # The SDHAR-HOME digital twin, every service of the system:
 #   docker compose up -d --build        start it (the first start downloads the replay data, ~245 MB)
+#   docker compose exec broker broker-check   check the broker's logins and rights (~5 s)
 #   docker compose run --rm smoke       check the replay and the activity model end to end (~30 s)
 #   docker compose run --rm prefill     play days 48-62 once at 3600x to fill the twin's history (~6 min)
 #   docker compose run --rm e2e         check the whole stack through the backend (~1 min)
-#   docker compose down                 stop it (the data stays in the volumes replay-data and twin-data)
+#   docker compose down                 stop it (the data stays in the volumes)
 #   http://localhost:8020               the twin's dashboard (backend)
 # What each service does and how to use it: README.md and docs/.
 #
-# `broker` is a plain Mosquitto until the team's broker service replaces it. The other services
-# only need its name and port (MQTT_HOST, MQTT_PORT), so the broker can change without touching them.
-# Each service has its own folder and image. replay and ml are built from the repository root,
-# because both use the shared code in common/.
+# The services talk only through the broker (broker/, docs/broker.md). Each logs in as its own
+# user, and broker/acl says what each user may read and write: the model, for one, never gets the
+# dataset's labels. The passwords below are for running the twin on your own computer. To choose
+# others, set MQTT_PASSWORD_REPLAY, MQTT_PASSWORD_ML, ... in a file .env next to this one (see
+# .env.example; .env stays out of git).
+# Each service has its own folder and image. replay, ml and backend are built from the repository
+# root, because they use the shared code in common/.
 
-x-mqtt: &mqtt
+x-mqtt: &mqtt                # where the broker is
   MQTT_HOST: broker
   MQTT_PORT: "1883"
+
+x-operator: &operator        # the login of the tools and checks: reads everything, steers the replay
+  MQTT_USERNAME: operator
+  MQTT_PASSWORD: ${MQTT_PASSWORD_OPERATOR:-operator}
 
 x-ml: &ml                    # the activity model's image, also used by the smoke check
   build:
     context: .
     dockerfile: ml/Dockerfile
   image: dte-ml:latest
-  environment: *mqtt
   depends_on: [broker]
 
 services:
-  broker:
-    image: eclipse-mosquitto:2
-    command: mosquitto -c /mosquitto-no-auth.conf
-    ports: ["1883:1883"]
+  broker:                    # the MQTT broker: a login per service, its rights in broker/acl (docs/broker.md)
+    build: broker
+    image: dte-broker:latest
+    environment:             # a password for each user in broker/acl
+      MQTT_PASSWORD_REPLAY: ${MQTT_PASSWORD_REPLAY:-replay}
+      MQTT_PASSWORD_ML: ${MQTT_PASSWORD_ML:-ml}
+      MQTT_PASSWORD_BACKEND: ${MQTT_PASSWORD_BACKEND:-backend}
+      MQTT_PASSWORD_OPERATOR: ${MQTT_PASSWORD_OPERATOR:-operator}
+      MQTT_PASSWORD_VIEWER: ${MQTT_PASSWORD_VIEWER:-viewer}
+    ports: ["1883:1883", "9001:9001"]    # MQTT, and MQTT over WebSockets for browsers
+    volumes:
+      - broker-data:/mosquitto/data      # the retained messages, kept across restarts
     restart: unless-stopped
+    healthcheck:             # logs in as viewer and reads the broker's uptime
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "5"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
 
   replay:                    # plays the recorded days onto MQTT (replay/, docs/replay.md)
     build:
@@ -38,6 +58,8 @@ services:
     image: dte-replay:latest
     environment:
       <<: *mqtt
+      MQTT_USERNAME: replay
+      MQTT_PASSWORD: ${MQTT_PASSWORD_REPLAY:-replay}
       REPLAY_SPEED: ${REPLAY_SPEED:-60}
       REPLAY_DAYS: ${REPLAY_DAYS:-48-62}
     volumes:
@@ -48,6 +70,10 @@ services:
   ml:                        # one activity estimate per resident and minute (ml/, docs/ml.md)
     <<: *ml
     command: python -m ml.service
+    environment:
+      <<: *mqtt
+      MQTT_USERNAME: ml
+      MQTT_PASSWORD: ${MQTT_PASSWORD_ML:-ml}
     ports: ["8010:8010"]
     restart: unless-stopped
     healthcheck:
@@ -61,7 +87,10 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     image: dte-backend:latest
-    environment: *mqtt
+    environment:
+      <<: *mqtt
+      MQTT_USERNAME: backend
+      MQTT_PASSWORD: ${MQTT_PASSWORD_BACKEND:-backend}
     ports: ["8020:8020"]
     volumes:
       - twin-data:/data
@@ -77,7 +106,7 @@ services:
     image: dte-backend:latest
     command: python -m backend.prefill
     environment:
-      <<: *mqtt
+      <<: [*mqtt, *operator]
       BACKEND_URL: http://backend:8020
     depends_on: [broker, backend]
     profiles: [tools]
@@ -86,7 +115,7 @@ services:
     image: dte-backend:latest
     command: python -m backend.e2e
     environment:
-      <<: *mqtt
+      <<: [*mqtt, *operator]
       BACKEND_URL: http://backend:8020
     depends_on: [broker, backend]
     profiles: [check]
@@ -94,10 +123,13 @@ services:
   smoke:                     # docker compose run --rm smoke: the end-to-end check
     <<: *ml
     command: python -m ml.service.smoke
+    environment:
+      <<: [*mqtt, *operator]
     volumes:
       - replay-data:/data
     profiles: [check]
 
 volumes:
+  broker-data:               # the broker's retained messages
   replay-data:
   twin-data:                 # the backend's SQLite history
