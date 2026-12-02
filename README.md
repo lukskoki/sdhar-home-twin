@@ -14,7 +14,7 @@ replay ──MQTT──► broker ──MQTT──► ml ──MQTT──► bro
 
 | Service | What it does | Code | Docs | Status |
 | --- | --- | --- | --- | --- |
-| `broker` | the MQTT broker; the services talk only through it | Mosquitto for now | | stand-in |
+| `broker` | the MQTT broker; the services talk only through it, each with its own login and rights | [`broker/`](broker) | [docs/broker.md](docs/broker.md) | ready |
 | `replay` | plays the recorded days onto MQTT in simulated time | [`replay/`](replay) | [docs/replay.md](docs/replay.md) | ready |
 | `ml` | estimates each resident's activity every simulated minute | [`ml/`](ml) | [docs/ml.md](docs/ml.md) | ready |
 | `backend` | the twin's state, data quality, history (SQLite) and the dashboard on port 8020 | [`backend/`](backend), [`frontend/`](frontend) | [docs/backend.md](docs/backend.md) | done (5 slices) |
@@ -36,14 +36,20 @@ seconds.
 | see the twin's dashboard | open http://localhost:8020 |
 | see what each resident is doing now | open http://localhost:8010/activity |
 | try the model's HTTP API | open http://localhost:8010/docs |
+| check the broker's logins and rights | `docker compose exec broker broker-check` (about 5 s, ends with `14 of 14 checks passed`) |
 | watch the estimates arrive | `docker compose exec broker mosquitto_sub -v -t 'home/residents/+/activity'` |
 | watch everything on the broker | `docker compose exec broker mosquitto_sub -v -t 'home/#'` |
 | watch the twin's output (state, health, alerts) | `docker compose exec broker mosquitto_sub -v -t 'home/twin/#'` |
 | jump to day 53 | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"seek","day":53}'` |
 | play faster | `docker compose exec broker mosquitto_pub -t home/replay/control -m '{"action":"speed","value":600}'` |
+| watch the broker in MQTT Explorer | host `localhost`, port `1883`, username `viewer`, password `viewer` |
 | check that the replay and the model work | `docker compose run --rm smoke` (about 30 s, ends with `2880 of 2880`) |
 | check the whole stack through the twin | `docker compose run --rm e2e` (about 1 min, ends with `7 of 7 checks passed`) |
-| stop | `docker compose down` (the data stays in the volume) |
+| stop | `docker compose down` (the data stays in the volumes) |
+
+`mosquitto_sub` and `mosquitto_pub` in the broker's container log in by themselves, as `viewer`
+(read only) and `operator` (may steer the replay). Every login and what it may do:
+[docs/broker.md](docs/broker.md).
 
 ## Replay
 
@@ -87,15 +93,17 @@ UTC in ISO 8601 with a `Z`, such as `"2022-06-14T07:30:05.123456Z"`.
 | `home/twin/metrics/{user}/{date}` | backend | yes | a day's care metrics, each with source, provenance and unobserved share |
 
 Residents are `user1` and `user2`. The payloads, the meaning of every field and the timing rules
-are in [docs/mqtt.md](docs/mqtt.md).
+are in [docs/mqtt.md](docs/mqtt.md). The broker enforces who publishes and reads each topic: every
+service logs in as its own user, and the activity model gets no `true_activity`
+([docs/broker.md](docs/broker.md)).
 
 ## Adding a service
 
-Add it to `docker-compose.yml`, connect it to `broker:1883` and use the topics above. To replace
-the stand-in broker, name the new broker service `broker` (or change `MQTT_HOST` of `replay` and
-`ml`). If it needs a username and password, set `MQTT_USERNAME` and `MQTT_PASSWORD` for both.
-A service in Python can reuse [`common/bus.py`](common/bus.py): the topics, the message formats and a
-client that reconnects by itself.
+Add it to `docker-compose.yml` and connect it to `broker:1883` with a login: `viewer` if it only
+reads, or a user of its own in [`broker/acl`](broker/acl) with the topics it may read and write
+(how: [docs/broker.md](docs/broker.md#change-it)). A service in Python can reuse
+[`common/bus.py`](common/bus.py): the topics, the message formats and a client that logs in with
+`MQTT_USERNAME` and `MQTT_PASSWORD` and reconnects by itself.
 
 ## Repository layout
 
@@ -104,7 +112,10 @@ Each service has its own folder and Docker image. What the replay and the model 
 
 ```text
 docker-compose.yml     every service of the system
-docs/                  how to use the replay and the model (replay.md, ml.md) and the MQTT contract (mqtt.md)
+docs/                  how to use the replay, the model, the backend and the broker (replay.md, ml.md,
+                       backend.md, broker.md) and the MQTT contract (mqtt.md)
+broker/                the MQTT broker: Mosquitto's config, what each service may read and write (acl),
+                       broker-check, Dockerfile
 replay/                the replay service: replay.py, Dockerfile, tests/
 ml/                    the activity model: training pipeline, model service, Dockerfile
   service/             the model service (python -m ml.service) and the end-to-end smoke check

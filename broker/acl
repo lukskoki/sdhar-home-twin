@@ -1,0 +1,46 @@
+# Who may read and write what on the broker (Mosquitto acl_file). See docs/broker.md.
+#
+# Every service logs in as its own user. Its password comes from MQTT_PASSWORD_<USER> when the
+# broker starts (broker/entrypoint.sh), so a user listed here also needs that variable.
+# "read" = may subscribe and receive, "write" = may publish. A topic not listed is refused: a
+# subscription to it is denied, and a message to it is dropped.
+# The topics are written for the prefix "home" (MQTT_PREFIX). After a change: docker compose up -d --build broker
+
+# The replay plays the recorded home: the events, its clock and the dataset's labels.
+user replay
+topic write home/replay/clock
+topic write home/sensors/#
+topic write home/residents/+/location
+topic write home/residents/+/bpm
+topic write home/residents/+/steps
+topic write home/residents/+/true_activity
+topic read home/replay/control
+
+# The activity model reads what a real home would have, and publishes its estimates.
+# It may not read home/residents/+/true_activity: the labels never reach the model.
+user ml
+topic read home/replay/clock
+topic read home/sensors/#
+topic read home/residents/+/location
+topic read home/residents/+/bpm
+topic read home/residents/+/steps
+topic write home/residents/+/activity
+
+# The twin's backend reads everything about the home (the labels for its validation view only)
+# and publishes the twin's own topics.
+user backend
+topic read home/replay/clock
+topic read home/sensors/#
+topic read home/residents/#
+topic write home/twin/#
+
+# Whoever runs the demo and the checks (smoke, prefill, e2e): reads everything, steers the replay.
+user operator
+topic read home/#
+topic read $SYS/#
+topic write home/replay/control
+
+# Dashboards, MQTT Explorer, other systems: read only.
+user viewer
+topic read home/#
+topic read $SYS/#

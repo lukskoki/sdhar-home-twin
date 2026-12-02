@@ -5,6 +5,10 @@ services only talk MQTT (the model also HTTP), so they work with any broker. In 
 and message formats are [common/bus.py](../common/bus.py): change the two together, because the
 broker, the backend and the frontend are built on them.
 
+The twin's own broker ([broker.md](broker.md)) enforces the "Published by" column below: every
+service logs in as its own user and may publish only its own topics and read only what it needs.
+A new topic needs a line in [broker/acl](../broker/acl) too.
+
 ```
 recorded days -> replay --MQTT--> broker --MQTT--> ml --MQTT--> broker --> backend / frontend
                  events, clock,                    one estimate per
@@ -22,7 +26,7 @@ values are `null`.
 | Topic | Published by | Retained | Payload |
 |---|---|---|---|
 | `home/replay/clock` | replay, twice a second | yes | `{"sim_ts": "...Z", "speed": 60.0, "day": 53, "paused": false, "days": [48, 62]}` |
-| `home/replay/control` | anyone, to the replay | no | see [Controlling the replay](#controlling-the-replay) |
+| `home/replay/control` | the `operator` login (smoke, prefill, e2e, a demo), to the replay | no | see [Controlling the replay](#controlling-the-replay) |
 | `home/sensors/{sensor_type}/{sensor_id}` | replay | no | `{"ts": "...Z", "sensor_id": "c6", "sensor_type": "contact", "room": "kitchen", "value": 0.0, "state": "open"}` |
 | `home/residents/{user}/location` | replay | no | `{"ts": "...Z", "user": "user1", "room": "kitchen", "distance": 1.44}` |
 | `home/residents/{user}/bpm` | replay | no | `{"ts": "...Z", "user": "user1", "value": 71.0}` |
@@ -88,7 +92,8 @@ MEDITATE, OUT HOME, PET, READ, RELAX, SHOWER, SLEEP, TAKE MEDS, WATCH TV, WORK, 
   new position. ml then forgets the old position and starts again; for the first 240 minutes its
   estimates carry the `short history` warning, because some inputs look back that far.
 - `true_activity` is ground truth from the dataset, for validation views only: no real home has
-  it, and ml never reads it.
+  it, and ml never reads it. The broker does not let it: the `ml` login gets no `true_activity`,
+  not even on `#`.
 - The model was trained on days 1-40 and tuned on days 41-47. On the replay days 48-62 it is right
   in 87% of the labelled minutes (macro-F1 0.58; the dataset authors' own model: 72.5%). 5% of
   them fall below the confidence threshold and come out `UNKNOWN`, and 90% of the rest are right.
