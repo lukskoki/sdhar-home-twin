@@ -1,6 +1,6 @@
-# The MQTT broker (docs/broker.md): Mosquitto 2, a login per service, the rights of each in acl.
+# The MQTT broker (docs/broker.md): Mosquitto 2.1, a login per service, the rights of each in acl.
 #   docker build -t dte-broker broker
-FROM eclipse-mosquitto:2
+FROM eclipse-mosquitto:2.1.4-alpine
 COPY mosquitto.conf acl /mosquitto/config/
 COPY entrypoint.sh /broker-entrypoint.sh
 COPY check.sh /usr/local/bin/broker-check

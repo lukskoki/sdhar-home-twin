@@ -2,7 +2,7 @@
 
 Every service of the twin talks only through the broker: the replay publishes the home, the model
 reads it and publishes its estimates, the backend reads both and publishes the twin. The broker is
-Mosquitto 2 with its own folder ([broker/](../broker)) and image (`dte-broker`).
+Mosquitto 2.1 with its own folder ([broker/](../broker)) and image (`dte-broker`).
 
 Each service logs in as its own user, and [broker/acl](../broker/acl) says what each user may read
 and write. The rights follow the "Published by" column of the [MQTT contract](mqtt.md): no service
@@ -138,4 +138,4 @@ docker compose exec broker mosquitto_sub -v -t '$SYS/broker/clients/connected' \
 | [broker/acl](../broker/acl) | what each user may read and write |
 | [broker/entrypoint.sh](../broker/entrypoint.sh) | writes the password file from the environment, then starts Mosquitto |
 | [broker/check.sh](../broker/check.sh) | `broker-check` in the image |
-| [broker/Dockerfile](../broker/Dockerfile) | the image, from `eclipse-mosquitto:2` |
+| [broker/Dockerfile](../broker/Dockerfile) | the image, from `eclipse-mosquitto:2.1.4-alpine` (the version tested; 2.0 works too) |
