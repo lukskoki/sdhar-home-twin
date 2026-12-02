@@ -44,6 +44,28 @@ The sensor types, their values and their rooms are listed in
 [docs/mqtt.md](mqtt.md#topics). Rooms are `bathroom`, `bedroom`, `hallway`, `kitchen`,
 `living_room`, `study`, and `away` for a resident whose BLE tag is not home.
 
+### Periodic or event-based, per sensor
+
+Every sensor and every resident's band and BLE tag has its own topic, and every recorded reading is
+one message. None of the streams has a fixed period: the devices report on events or on change. The
+gaps between readings, measured on day 49 (median, 10th and 90th percentile, in seconds):
+
+| Stream | Sensors | Kind | Median gap | p10-p90 |
+| --- | --- | --- | --- | --- |
+| `location` (BLE tag) | 1 per resident | quasi-periodic: a fix every few seconds while the tag is in range | 5 | 2-13 |
+| `bpm` (wristband) | 1 per resident | quasi-periodic: about every 30 s while worn | 30 | 25-59 |
+| `steps` (wristband) | 1 per resident | event: the band's count, sent now and then while the resident walks | 100 | 31-1245 |
+| `movement` (PIR) | 8 | event: motion detected or cleared | 33 | 30-1685 |
+| `contact` (door, drawer) | 8 | event: opened or closed | 3018 | 78-6364 |
+| `vibration` | 11 | event: vibration detected | 2562 | 144-13520 |
+| `power` (smart plug) | 2 | on change of the power drawn | 44 | 8-168 |
+| `temperature`, `humidity` | 2 each | on change (beyond the device's threshold) | 1098, 371 | 128-3141, 0-2871 |
+| `illuminance` | 2 | on change | 154 | 15-4617 |
+
+The replay keeps each reading's own timestamp: a reading at dataset time T goes out at wall-clock
+time t0 + (T - T0) / speed (`run()` in replay/replay.py, re-anchored at every seek, speed change or
+pause), checked every 20 ms. Nothing is resampled or aggregated.
+
 `true_activity` is the dataset's ground truth. Use it only in validation views, such as how often
 the model is right, and never as the twin's state: a real home would not have it.
 
