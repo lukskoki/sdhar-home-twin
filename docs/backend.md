@@ -37,6 +37,8 @@ coverage guard below).
 | `GET /api/day` | one local day minute by minute for the timeline (`?date=YYYY-MM-DD`, default the live day): per resident the model's estimate (sure / unsure / no estimate) and where they were (BLE away / likely out / at home / unobserved) as segments, and the alerts that belong to the day. The live day comes from the current run up to now; another day from the run its stored metrics come from (else the newest run that recorded it). `?detail=1` adds per resident the room they were in (segments), the heart rate per minute and the step count where it changed ([backend/twin/detail.py](../backend/twin/detail.py), used by the [care portal](frontend-app.md)). A malformed date is a 400 |
 | `GET /api/validation` | **evaluation only**: per stored day the accuracy against the dataset's labels, the care metrics from labels vs from the model, and the confusion matrix (`?user=`) |
 | `GET /api/validation/span` | **evaluation only**: the accuracy over any UTC span of one run (`?run_id=&user=&start=&end=`) |
+| `GET /api/sos` | **proposed, not a working integration**: how the twin would take part as one constituent of a care system of systems (JSON, [System of systems](#system-of-systems)) |
+| `GET /api/sos/view` | the same document as an HTML page: pretty-printed, collapsible, self-contained (works offline), with a link to the raw JSON |
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_changes` (and `alerts_changes`) so the page refetches the days and the alert history when they change |
 
 ## The dashboard
@@ -485,6 +487,28 @@ How they fit together:
   history. The e2e check uses 92.4 % only to show that the backend's ledger holds exactly what the
   model service published.
 - The model's tuning days 41-47 give 90.6 % (ml/reports/run_report.md §5): not a replay figure.
+
+## System of systems
+
+`GET /api/sos` describes how this twin would take part as **one constituent system** in a care system
+of systems. It is a **proposed use case**: no partner system is connected, and the document says so
+itself (`"status": "proposed - no partner system is connected"`, and `"status": "proposed"` per
+partner). `GET /api/sos/view` shows the same document for people. The builder is
+[backend/sos.py](../backend/sos.py), a pure function of the running twin's state, its rules version,
+its alerts and stored days and its routes (tests: `backend/tests/test_sos.py`).
+
+| Key (stable) | What it holds |
+| --- | --- |
+| `status` | `"proposed - no partner system is connected"` |
+| `system` | id, name, kind `digital shadow` (alerts go to a person, nothing is actuated), `rules_version` (backend/rules.py, computed when the process starts) and `model_version` (on the estimates the twin holds now, else meta.json's), `as_of`, `run_id`, and the interfaces it already has: its MQTT topics under `home/twin/...` and its REST routes |
+| `principles` | what every exchange keeps: provenance on every value (observed / estimated / unknown, never 0 for missing), a confidence for estimates, the dataset's labels never leave the twin, the person decides, each partner gets only the fields it needs (like the broker's per-service ACL), each partner keeps its own operation and owner |
+| `constituents` | GP practice / EHR, pharmacy or smart pill dispenser, home-care agency planning, alarm centre, family app, municipality (aggregated, anonymised statistics only): each with its owner, what it would consume from the twin, what it could provide back, the interface (an existing topic or route; topics under `home/partners/...` are proposed and not in the broker's ACL) |
+| `exchanges` | example messages built from the twin's real outputs now: the latest alert, the latest "dose not confirmed" alert (with the dispenser's proposed reply), the newest stored day the twin saw almost whole (>= 90 %), the health summary. Each copies only the fields that partner needs; where nothing exists yet (a fresh start) the payload is a `note` saying so, never an invented number |
+| `emergent` | what only the combination achieves: a dose alert checked against the dispenser's log before a carer is sent; visits planned from routine alerts, and a visit explaining a missed meal; trends for the GP read together with the family's planned outings |
+| `open_issues` | consent and GDPR, liability for an alert, versioning of the contract, fidelity of a partner's data |
+
+The report must present this as a proposed use case, not a working integration
+([report_alignment.md](report_alignment.md), row 20).
 
 ## End-to-end check
 

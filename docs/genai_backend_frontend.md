@@ -643,3 +643,41 @@ version is always replaced, whatever its coverage.
 |---|---|---|
 | `python -m pytest backend/tests` | Claude | 177 passed, 1 skipped |
 | Prefill re-run (32 resident-days) | Claude | every stored row has metrics_version 7a809863d4ab (32 of 32 in the database, none missing); 24 June now from the new run (coverage 8.3 %), steps not computable, 100 % unobserved |
+
+## Session 2: 3 Dec 2026, PR feat/sos-endpoint (system-of-systems descriptor)
+
+### What Alex asked for
+`GET /api/sos` (JSON) and `GET /api/sos/view` (HTML) describing how the twin would take part as one
+constituent of a care system of systems: a proposed use case, not an integration, built from the
+running twin's real outputs, never carrying the dataset's labels.
+
+### What Claude generated
+- `backend/sos.py`: `describe()`, a pure function of the state view, the rules version, the routes,
+  the alerts and the stored days; stable top-level keys `status`, `system`, `principles`,
+  `constituents`, `exchanges`, `emergent`, `open_issues`. The six partners, their consumes/provides,
+  the principles, the emergent behaviours and the open issues are Claude's wording.
+- `backend/sos_view.html` and `sos.view_html()`: one self-contained page (portal's dark colours,
+  monospaced, highlighted, collapsible), the JSON embedded with `<`, `>` and `&` escaped.
+- `backend/api.py`: both routes before the static mount at `/`; the rules version is computed once
+  when the app starts.
+- `backend/tests/test_sos.py` (5 tests), docs/backend.md (API rows and "System of systems"),
+  docs/report_alignment.md row 20.
+
+### What Alex must review
+- The partners' consumes/provides, interfaces and the proposed `home/partners/...` topics: invented
+  for the use case, not agreed with anyone; the topics are not in the broker's ACL.
+- The emergent behaviours and the open issues (GDPR wording, liability) as the report will cite them.
+- Field choices per exchange: an alert drops `label` (its carer name, which also kept the "no label
+  anywhere" test simple) and the twin's bookkeeping; a day keeps value, unit, source, provenance,
+  unobserved share and note for sleep, meals, doses, night bathroom visits and time out of the home.
+- The example day is the newest stored day with >= 90 % coverage (not the replay's last stub).
+- `model_version` comes from the estimates the twin holds; before the first estimate, from meta.json.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `python -m pytest backend/tests` | Claude | 196 passed, 3 skipped (5 new) |
+| The descriptor from a read-only copy of the running twin's database | Claude | latest alert "Medication dose not confirmed" of 22 June, day 23 June (coverage 1.0) with provenance per metric; the health exchange says the twin had no message yet (the copy has no live state) |
+| `/api/sos/view` opened offline from a file in Chrome | Claude | renders, 84 collapsible nodes, no network request, no console error |
+
+**Reviewed by:**
