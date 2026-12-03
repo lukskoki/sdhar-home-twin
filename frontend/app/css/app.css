@@ -20,9 +20,24 @@
 .home-clock-date { font-weight: 600; color: var(--text); }
 .home-clock .feed-stalled { display: inline-flex; align-items: center; gap: 6px; color: var(--warn-text); font-weight: 600; }
 
+/* side tabs: Live data, History, Sensor data, beside the page (a row under the top bar on a phone) */
+.body { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
+.side-tabs { position: sticky; top: 56px; height: calc(100vh - 56px); display: flex; flex-direction: column; gap: 4px;
+  padding: 20px 12px; background: var(--surface); border-right: 1px solid var(--line); }
+.side-tab { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: var(--r-control);
+  color: var(--text); font-weight: 600; text-decoration: none; }
+.side-tab .icon { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.side-tab:hover { background: var(--surface-hover); text-decoration: none; }
+.side-tab[aria-current="page"] { background: var(--accent-tint); color: var(--accent-ink); }
+.side-tab[aria-current="page"] .icon { color: var(--accent-text); }
+.side-tab .counter { margin-left: auto; }
+
 .main { min-width: 0; }
 .content { max-width: var(--content-max); margin: 0 auto; padding: 28px 32px 56px; display: flex; flex-direction: column; gap: var(--gap-section); }
 @media (max-width: 760px) {
+  .body { grid-template-columns: minmax(0, 1fr); }
+  .side-tabs { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side-tab { flex: none; }
   .topbar { padding: 0 16px; }
   .home-clock-date, .home-clock-sep { display: none; }
   .content { padding: 20px 16px 48px; }
@@ -30,8 +45,53 @@
 
 /* ---- The calm care view (the resident page): one centred column, the day chart first ---- */
 .content--calm { max-width: 1100px; padding-top: 24px; gap: 24px; }
-.calm-head { display: flex; align-items: center; }
+.calm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .calm-empty { color: var(--muted); }
+
+/* ---- History (and the sensors' repeat failures): one row per resident or sensor, one column per day ---- */
+.hx-grid { display: flex; flex-direction: column; overflow-x: auto; }
+.hx-row { display: grid; align-items: stretch; min-width: 560px; border-top: 1px solid var(--line); }
+.hx-row--head { border-top: 0; }
+.hx-name { display: flex; align-items: center; padding: 10px 12px 10px 0; font-weight: 600; color: var(--ink); font-size: var(--fs-small); }
+.hx-day { padding: 0 2px 8px; text-align: center; font-size: var(--fs-caption); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hx-day--today { color: var(--ink); font-weight: 700; }
+.hx-wd, .hx-dd { display: block; }
+.hx-dd { color: var(--text); font-weight: 600; }
+.hx-day--today .hx-wd { color: var(--accent-text); font-weight: 700; }
+.hx-cell { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px; min-height: 52px; padding: 6px 2px;
+  border-left: 1px solid var(--line); }
+.hx-cell--today { background: var(--accent-tint-2); }
+.hx-count { display: flex; align-items: center; justify-content: flex-end; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-small); }
+.hx-row--head .hx-count { font-weight: 600; color: var(--muted); font-size: var(--fs-caption); align-items: flex-start; }
+/* a mark: the alert's kind by colour and icon (never colour alone); the three colours pass the dataviz validator on the dark surface */
+.hx-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--page); text-decoration: none; flex: none; }
+.hx-mark .icon { width: 14px; height: 14px; }
+.hx-mark:hover { text-decoration: none; transform: scale(1.12); }
+.hx-mark:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hx-mark--meal { background: var(--g-food); }
+.hx-mark--medication { background: var(--g-medication); }
+.hx-mark--sensor { background: var(--g-work); }
+.hx-mark--open { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--warn-text); }
+.hx-mark--key { width: 18px; height: 18px; border-radius: 5px; }
+.hx-mark--key .icon { width: 11px; height: 11px; }
+.hx-mark--plain { background: var(--surface-hover); }
+.hx-mark--open.hx-mark--key { margin: 3px; }
+@media (prefers-reduced-motion: reduce) { .hx-mark:hover { transform: none; } }
+
+/* ---- Sensor data ---- */
+.sx-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .sx-tiles { grid-template-columns: minmax(0, 1fr); } }
+.sx-tile { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-panel); background: var(--surface-2); }
+.sx-tile--warn { background: var(--warn-bg); }
+.sx-num { display: block; font-size: var(--fs-xl); font-weight: 700; color: var(--ink); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sx-label { display: block; font-size: var(--fs-small); color: var(--muted); }
+.sx-alerts > li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); }
+.sx-alerts > li:first-child { border-top: 0; }
+.sx-alerts .icon { color: var(--warn-text); flex: none; margin-top: 3px; }
+.sx-sensor { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.sx-sensor > .icon { color: var(--muted); flex: none; margin-top: 3px; }
+.sx-sensor > span { display: flex; flex-direction: column; }
 
 /* ---- Page header (rules 7.2) ---- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

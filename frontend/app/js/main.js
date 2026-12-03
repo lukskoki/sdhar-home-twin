@@ -1,6 +1,6 @@
 // The care portal: one calm care view, no sign-in. The app shell is a top bar (the name and the home
-// clock) above the page, and the router. Pages live in pages/*.js. The resident page is the one people
-// see; the alerts, home and validation pages are in no menu but still open by their address
+// clock), side tabs (Live data, History, Sensor data) and the page; and the router. Pages live in
+// pages/*.js. The alerts, home and validation pages are in no tab but still open by their address
 // (#/alerts, #/home, #/validation). Each page renders into its own element and may return
 // {navigate(route), update(state, push), destroy()}: navigate for a new address on the same page (another
 // alert, the other resident), update for each live state the twin pushes.
@@ -9,15 +9,21 @@ import { $, esc, route, time, day, minutes } from "./core.js";
 import { icon } from "./icons.js";
 import { live, watchFeed, forget } from "./data.js";
 import * as residents from "./pages/residents.js";
+import * as history from "./pages/history.js";
+import * as sensors from "./pages/sensors.js";
 import * as alerts from "./pages/alerts.js";
 import * as home from "./pages/home.js";
 import * as validation from "./pages/validation.js";
 
-const PAGES = { residents, alerts, home, validation };
+const PAGES = { residents, history, sensors, alerts, home, validation };
+// the side tabs; a page without a tab of its own lights the tab it belongs to (an alert: History)
+const TABS = [["residents", "Live data", "activity", "#/residents/user1"], ["history", "History", "calendar", "#/history"],
+  ["sensors", "Sensor data", "gauge", "#/sensors"]];
+const TAB_OF = { residents: "residents", history: "history", alerts: "history", sensors: "sensors", home: "sensors" };
 const app = $("#app");
 const ctx = { state: null, status: "connecting", feed: null, page: null, pageKey: "", seq: 0, stopLive: null, stopFeed: null };
 
-// ---- the shell: a top bar with the name on the left and the home clock on the right ----
+// ---- the shell: a top bar with the name on the left and the home clock on the right, side tabs beside the page ----
 function shell() {
   if ($("#shell")) return;
   app.innerHTML = `
@@ -28,7 +34,11 @@ function shell() {
       <span class="spacer"></span>
       <div class="home-clock" id="home-clock" aria-live="polite"></div>
     </header>
-    <main class="main" id="main" tabindex="-1"></main>
+    <div class="body">
+      <nav class="side-tabs" aria-label="Views">${TABS.map(([k, n, ic, to]) =>
+        `<a class="side-tab" data-tab="${k}" href="${to}">${icon(ic)}<span>${esc(n)}</span><span class="counter" data-count="${k}" hidden></span></a>`).join("")}</nav>
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>
   </div>`;
   $("[data-skip]").onclick = (e) => { e.preventDefault(); $("#main").focus(); };
   clockLine();
@@ -59,11 +69,22 @@ function clockLine() {
 }
 const waited = (sec) => (sec == null ? "a while" : sec < 90 ? `${Math.round(sec)} s` : minutes(sec / 60));
 
+/** the open alerts, on the Live data tab */
+function tabCount() {
+  const el = $('[data-count="residents"]');
+  if (!el) return;
+  const n = (ctx.state?.alerts || []).length;
+  el.textContent = n;
+  el.hidden = !n;
+  el.setAttribute("aria-label", `${n} open alert${n === 1 ? "" : "s"}`);
+}
+
 function startLive() {
   if (ctx.stopLive) return;
   ctx.stopLive = live((s, push) => {
     ctx.state = s;
     clockLine();
+    tabCount();
     ctx.page?.update?.(s, push);
   }, (st) => { if (st !== ctx.status) { ctx.status = st; clockLine(); } });
   ctx.stopFeed = watchFeed((f) => { ctx.feed = f; clockLine(); });
@@ -82,6 +103,9 @@ async function render(force = false) {
   shell();
   startLive();
   const name = r.parts[0];
+  for (const a of document.querySelectorAll(".side-tab")) {
+    if (a.dataset.tab === TAB_OF[name]) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
   // the same page at a new address (another alert, the other resident): the page moves itself
   if (!force && name === ctx.pageKey && ctx.page?.navigate) { ctx.page.navigate(r); return; }
 

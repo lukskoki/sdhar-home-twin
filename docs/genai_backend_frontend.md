@@ -685,3 +685,38 @@ only) and that resident's alerts. The alerts, home and validation pages stay, re
 | `python -m pytest backend/tests` | Claude | 191 passed, 3 skipped (no backend change) |
 
 **Reviewed by:**
+
+### Follow-up in the same PR: side tabs, alert history, sensor data
+Alex asked for the history of all alerts to stay in the dashboard, shown visually, in side tabs:
+Live data, History (alerts per resident with a time range toggle) and Sensor data (sensor health, and
+history for a sensor that was faulty many times).
+
+What Claude generated:
+- `js/main.js`: side tabs (Live data with the open-alert count, History, Sensor data); an alert
+  lights History, the home page Sensor data.
+- `js/pages/history.js`: alerts by resident (and the home's sensors) and day as marks, colour and icon
+  by kind, ringed while open, tooltip, count per row; 7 / 14 days / All (`?range=`); the list below.
+- `js/pages/sensors.js`: health now (counts, each silent sensor or open outage), sensors silent at
+  least twice in the stored days as a row of days, and a table of all sensors with how often each was
+  silent; each section redraws on its own, so the live "last report" never redraws the rest.
+- `css/app.css`: side tabs, the day grid and its marks, the sensor tiles.
+- docs/frontend-app.md: the three views.
+
+What Alex must review:
+- "Faulty many times" is 2 or more silences in the stored days (`MANY` in sensors.js). In the stored
+  data no sensor was silent twice (bed sensor v1 once, 18 June), so the repeat row was checked only
+  with two injected test silences in the browser, never in the data.
+- The marks' colours: meal = the Meals colour, dose = the Medication colour, sensor = the Work violet
+  (the slate first chosen failed the validator's chroma floor). They pass the dataviz validator on the
+  dark surface (CVD worst ΔE 8.7, normal 18.1) and carry an icon.
+- History merges the stored history and the alerts open now, up to the twin's clock; "All" starts at
+  the first stored day.
+
+What was checked:
+| Check | By | Result |
+|---|---|---|
+| Tabs switch and light, range toggle (7, 14, All: 7, 14, 12 columns), tooltip, a mark opens its alert | Claude | yes, headless Chrome at 1280×720 and 1920×1080, no console errors |
+| Live data at 1280×720 with the tabs | Claude | Alerts heading still ends at 547 px |
+| Sensor data with a sensor silent 3 times (injected test data, the browser only) | Claude | one row, three marks, the open one ringed, table says 3 |
+
+**Reviewed by:**
