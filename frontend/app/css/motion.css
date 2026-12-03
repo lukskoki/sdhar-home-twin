@@ -1,0 +1,60 @@
+/* Keyframes, all global and in one file (rules 9.3). Durations and easings come from the tokens. */
+
+@keyframes t-spin { to { transform: rotate(360deg); } }
+
+@keyframes t-pop {
+  0% { transform: scale(0.3); opacity: 0; }
+  55% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes t-rise { from { opacity: 0; transform: translateY(6px); } }
+
+@keyframes t-nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-1px); }
+}
+
+@keyframes t-bump { 40% { transform: scale(1.4); } }
+
+@keyframes t-grow-x { from { transform: scaleX(0); } }
+
+@keyframes t-grow-y {
+  0% { transform: scaleY(0); }
+  70% { transform: scaleY(1.05); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes t-arc-y { from { transform: translateY(28px); opacity: 0; } }
+@keyframes t-arc-x { from { translate: -36px 0; } }
+
+@keyframes t-drawer-in {
+  0% { transform: translateX(100%); }
+  72% { transform: translateX(-8px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes t-drawer-out {
+  0% { transform: translateX(0); }
+  22% { transform: translateX(-10px); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes t-modal-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes t-modal-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+@keyframes t-fade-in { from { opacity: 0; } }
+@keyframes t-fade-out { to { opacity: 0; } }
+
+@keyframes t-pop-box {
+  0% { transform: scale(0.45, 0.25); opacity: 0; }
+  60% { transform: scale(1.03, 1.06); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+@keyframes t-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}

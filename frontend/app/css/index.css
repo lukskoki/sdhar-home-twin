@@ -1,0 +1,8 @@
+/* One entry for every stylesheet, in cascade layers: a later layer always wins over an earlier one,
+   so a page's own rule (app) overrides a shared class (ui) without fighting over specificity. */
+@layer tokens, base, motion, ui, app;
+@import url("tokens.css") layer(tokens);
+@import url("base.css") layer(base);
+@import url("motion.css") layer(motion);
+@import url("ui.css") layer(ui);
+@import url("app.css") layer(app);

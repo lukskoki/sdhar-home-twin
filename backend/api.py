@@ -13,7 +13,8 @@
                       default the live day): per resident the model's estimate and where they were as
                       segments (backend/twin/timeline.py), and the alerts of that day. The live day
                       comes from the current run, up to now; another day from the run its stored
-                      metrics come from (else the newest run that recorded it)
+                      metrics come from (else the newest run that recorded it). ?detail=1 adds per
+                      resident the room, heart rate and step count minute by minute (twin/detail.py)
   GET  /api/validation        EVALUATION ONLY (uses the dataset's labels): per stored day the accuracy of
                               the estimates and the care metrics from labels vs from the model, and the
                               confusion matrix (backend/validation.py)
@@ -35,7 +36,7 @@ from backend import validation
 from backend.service import TwinService
 from backend.store import (alert_history, daily_rows, day_alerts, latest_run_with, ledger_rows, parse_ts,
                            recent_alerts)
-from backend.twin import timeline, views
+from backend.twin import detail as day_detail, timeline, views
 from backend.twin.metrics import day_span
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -106,7 +107,7 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
                 "alerts": alert_history(service.store.path, user, start, end)}
 
     @app.get("/api/day", summary="One local day minute by minute, for the timeline")
-    def day(date_: str | None = Query(None, alias="date")) -> dict:
+    def day(date_: str | None = Query(None, alias="date"), detail: bool = False) -> dict:
         h = service.state
         live_date = views.local_dt(h.now).date() if h.now is not None else None
         if date_ is not None:
@@ -133,8 +134,10 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
             else:
                 run, source = latest_run_with(service.store.path, user, d0, d1), "recorded"
             rows = ledger_rows(service.store.path, run, user, d0, d1) if run else []
+            until = h.now if live else None
             residents.append({"user": user, "run_id": run, "source": source,
-                              **timeline.day(rows, d0, d1, until=h.now if live else None)})
+                              **timeline.day(rows, d0, d1, until=until),
+                              **(day_detail.day_detail(rows, d0, d1, until=until) if detail else {})})
         alerts = day_alerts(service.store.path, {r["run_id"] for r in residents}, d.isoformat())
         return {"tz": "Europe/Madrid", "date": d.isoformat(), "start": views.iso(d0), "end": views.iso(d1),
                 "live": live, "now": views.iso(h.now) if live else None,
