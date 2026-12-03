@@ -643,3 +643,80 @@ version is always replaced, whatever its coverage.
 |---|---|---|
 | `python -m pytest backend/tests` | Claude | 177 passed, 1 skipped |
 | Prefill re-run (32 resident-days) | Claude | every stored row has metrics_version 7a809863d4ab (32 of 32 in the database, none missing); 24 June now from the new run (coverage 8.3 %), steps not computable, 100 % unobserved |
+
+## Session 2: 3 Dec 2026, PR feat/portal-simple (the care portal as one calm view)
+
+### What Alex asked for
+The care portal at /app/ (written by lukskoki) as one simple dashboard: no login, no sidebar, a top
+bar with the name and the replay clock, the resident switch, then only "Today so far" (activity lane
+only) and that resident's alerts. The alerts, home and validation pages stay, reachable by address.
+
+### What Claude generated
+- `frontend/app/js/main.js` rewritten as a top bar (brand, one-line home clock) and a router without
+  accounts; `/app/` and `#/` open `#/residents/user1`; the theme is fixed to dark (no switch).
+- Deleted `js/auth.js` and `js/pages/signin.js`; removed the demo scenarios (only reachable from the
+  account menu) from `js/data.js`.
+- `js/pages/residents.js`: only the switch, Today so far and Alerts; removed the status sentence,
+  the four numbers, the last days, the routines, the alert list beside the page and their fetches
+  (`/api/metrics`, `/api/limits`); a one-line empty state for no alerts.
+- `js/charts.js`: the day chart draws only the activity lane, 150 px tall; the room, heart rate and
+  steps lanes and their tooltip rows are gone.
+- `css/app.css`: top bar and the calm column (max 1100 px); sidebar, sign-in and removed panel
+  styles deleted; the alerts page's list sits under the sticky top bar.
+- `docs/frontend-app.md`: no accounts, what the page shows, the hidden routes.
+
+### What Alex must review
+- The pages still take a `banner` argument, which main.js now passes empty: it only carried the
+  demo-scenario notice. Removing it would touch alerts.js, home.js and validation.js.
+- The dark theme is now fixed (there is no switch any more); the light tokens stay in tokens.css.
+- `core.js` keeps `openMenu` and `openDialog` (shared helpers, now unused) and ui.css their styles.
+- The resident view's alerts count only alerts of that resident: a sensor alert (no resident) shows
+  only on `#/alerts`.
+- Review by lukskoki (author of the portal) on the PR.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `/app/` and `#/sign-in` land on Resident 1, no sign-in, no sidebar or user card | Claude | yes (headless Chrome, the branch's files copied into the running backend) |
+| Switch, zoom by drag, Whole day, List view, alert row opens `#/alerts/<id>`, "Home Twin" goes back | Claude | all work; no console errors |
+| Live updates over `/ws` | Claude | frames arrive, the top-bar clock moves |
+| `#/alerts`, `#/validation`, `#/home` by address | Claude | all render under the top bar |
+| Alerts heading at 1280×720 without scrolling; 1920×1080 | Claude | heading ends at 547 px of 720; 1920 centred, no overflow |
+| `python -m pytest backend/tests` | Claude | 191 passed, 3 skipped (no backend change) |
+
+**Reviewed by:**
+
+### Follow-up in the same PR: side tabs, alert history, sensor data
+Alex asked for the history of all alerts to stay in the dashboard, shown visually, in side tabs:
+Live data, History (alerts per resident with a time range toggle) and Sensor data (sensor health, and
+history for a sensor that was faulty many times).
+
+What Claude generated:
+- `js/main.js`: side tabs (Live data with the open-alert count, History, Sensor data); an alert
+  lights History, the home page Sensor data.
+- `js/pages/history.js`: alerts by resident (and the home's sensors) and day as marks, colour and icon
+  by kind, ringed while open, tooltip, count per row; 7 / 14 days / All (`?range=`); the list below.
+- `js/pages/sensors.js`: health now (counts, each silent sensor or open outage), sensors silent at
+  least twice in the stored days as a row of days, and a table of all sensors with how often each was
+  silent; each section redraws on its own, so the live "last report" never redraws the rest.
+- `css/app.css`: side tabs, the day grid and its marks, the sensor tiles.
+- docs/frontend-app.md: the three views.
+
+What Alex must review:
+- "Faulty many times" is 2 or more silences in the stored days (`MANY` in sensors.js). In the stored
+  data no sensor was silent twice (bed sensor v1 once, 18 June), so the repeat row was checked only
+  with two injected test silences in the browser, never in the data.
+- The marks' colours: meal = the Meals colour, dose = the Medication colour, sensor = the Work violet
+  (the slate first chosen failed the validator's chroma floor). They pass the dataviz validator on the
+  dark surface (CVD worst ΔE 8.7, normal 18.1) and carry an icon.
+- History merges the stored history and the alerts open now, up to the twin's clock; "All" starts at
+  the first stored day.
+
+What was checked:
+| Check | By | Result |
+|---|---|---|
+| Tabs switch and light, range toggle (7, 14, All: 7, 14, 12 columns), tooltip, a mark opens its alert | Claude | yes, headless Chrome at 1280×720 and 1920×1080, no console errors |
+| Live data at 1280×720 with the tabs | Claude | Alerts heading still ends at 547 px |
+| Sensor data with a sensor silent 3 times (injected test data, the browser only) | Claude | one row, three marks, the open one ringed, table says 3 |
+
+**Reviewed by:**
