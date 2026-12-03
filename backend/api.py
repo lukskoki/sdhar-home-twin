@@ -19,6 +19,10 @@
                               the estimates and the care metrics from labels vs from the model, and the
                               confusion matrix (backend/validation.py)
   GET  /api/validation/span   the accuracy over any UTC span of one run (?run_id=&user=&start=&end=)
+  GET  /api/sos       PROPOSED, not a working integration: how the twin would take part as one constituent
+                      system of a care system of systems (backend/sos.py), with its live rules and model
+                      versions and example messages from its real outputs
+  GET  /api/sos/view  the same document as an HTML page (pretty-printed, collapsible, works offline)
   WS   /ws            pushes the state whenever it changes (at most service.ws_pushes_per_s a second)
   GET  /              the dashboard (frontend/), times shown in Europe/Madrid
 """
@@ -30,9 +34,11 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import validation
+from backend import sos as sos_doc, validation
+from backend.rules import rules_version
 from backend.service import TwinService
 from backend.store import (alert_history, daily_rows, day_alerts, latest_run_with, ledger_rows, parse_ts,
                            recent_alerts)
@@ -155,6 +161,25 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
         except ValueError as exc:
             raise HTTPException(400, f"start and end must be UTC times like 2022-06-10T00:00:00Z ({exc})")
         return validation.span(service.store.path, run_id, user, t0, t1)
+
+    # the rule code and settings are fixed while the process runs: one version for its lifetime
+    running_rules = rules_version()
+
+    def sos_document() -> dict:
+        routes = [f"{m} {r.path}" for r in app.routes if getattr(r, "path", "").startswith("/api")
+                  for m in sorted(getattr(r, "methods", None) or []) if m != "HEAD"]
+        return sos_doc.describe(views.state(service.state), running_rules, routes + ["WS /ws"],
+                                recent=list(service.recent), history=alert_history(service.store.path),
+                                days=daily_rows(service.store.path), prefix=service.topics.prefix)
+
+    @app.get("/api/sos", summary="PROPOSED: the twin as one constituent of a care system of systems")
+    def sos() -> dict:
+        return sos_document()
+
+    @app.get("/api/sos/view", summary="PROPOSED: the system-of-systems document as an HTML page",
+             response_class=HTMLResponse)
+    def sos_view() -> HTMLResponse:
+        return HTMLResponse(sos_doc.view_html(sos_document()))
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket) -> None:

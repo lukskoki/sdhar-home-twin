@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System of systems (proposed) · Home Twin</title>
+<!-- GET /api/sos/view: the same document as GET /api/sos, embedded below, pretty-printed. Self-contained:
+     no CDN, no request, works offline. Colours are the care portal's dark tokens (frontend/app/css/tokens.css). -->
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #0d1015; --surface: #161a20; --surface-2: #1b2027; --line: #2a3039; --line-strong: #5d6878;
+    --ink: #f2f4f7; --text: #dfe3e9; --muted: #9ba5b3; --accent: #4f46e5; --accent-text: #a5b4fc;
+    --warn-bg: #2b2110; --warn-text: #f2c36b; --warn-line: #5e4718; --ok-text: #7ad69a; --chart: #3fb6cc;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.55 var(--mono); }
+  header { position: sticky; top: 0; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1100px; margin: 0 auto; padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 15px; color: var(--ink); }
+  .spacer { flex: 1; }
+  a { color: var(--accent-text); }
+  button { font: inherit; font-size: 12px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line-strong);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent-text); }
+  button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 64px; }
+  .notice { border: 1px solid var(--warn-line); background: var(--warn-bg); color: var(--warn-text); border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 18px; }
+  .meta { color: var(--muted); margin-bottom: 18px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .tree { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  details { margin-left: 0; }
+  details > .kids { margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
+  summary { cursor: pointer; list-style: none; border-radius: 4px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸"; display: inline-block; width: 1.1em; color: var(--muted); }
+  details[open] > summary::before { content: "▾"; }
+  summary:hover { background: var(--surface-2); }
+  .row { padding-left: 1.1em; white-space: pre-wrap; word-break: break-word; }
+  .k { color: var(--accent-text); }
+  .s { color: var(--ok-text); }
+  .n { color: var(--chart); }
+  .b { color: var(--warn-text); }
+  .z { color: var(--muted); font-style: italic; }
+  .p { color: var(--muted); }
+  .count { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <h1>Home Twin · system of systems</h1>
+  <span class="spacer"></span>
+  <button type="button" id="open-all">Expand all</button>
+  <button type="button" id="close-all">Collapse all</button>
+  <a href="/api/sos">/api/sos (raw)</a>
+</div></header>
+<main>
+  <p class="notice"><strong>Proposed contract.</strong> How this twin would take part as one constituent system in a care
+    system of systems. No partner system is connected: every partner, interface and reply here is a proposal. The
+    example messages are built from what the twin has now.</p>
+  <p class="meta" id="meta"></p>
+  <div class="tree" id="tree" role="tree" aria-label="The descriptor"></div>
+</main>
+<script id="sos-data" type="application/json">__SOS_JSON__</script>
+<script>
+  const doc = JSON.parse(document.getElementById("sos-data").textContent);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function scalar(v) {
+    if (v === null) return el("span", "z", "null");
+    if (typeof v === "string") return el("span", "s", JSON.stringify(v));
+    if (typeof v === "number") return el("span", "n", String(v));
+    if (typeof v === "boolean") return el("span", "b", String(v));
+    return el("span", "", String(v));
+  }
+  function keyPart(key) {
+    const f = document.createDocumentFragment();
+    if (key == null) return f;
+    f.append(el("span", "k", typeof key === "number" ? String(key) : JSON.stringify(key)), el("span", "p", ": "));
+    return f;
+  }
+  /** a value as a collapsible node; objects and arrays open down to `depth` */
+  function node(key, v, depth) {
+    if (v === null || typeof v !== "object") {
+      const r = el("div", "row"); r.setAttribute("role", "treeitem");
+      r.append(keyPart(key), scalar(v)); return r;
+    }
+    const arr = Array.isArray(v);
+    const entries = arr ? v.map((x, i) => [i, x]) : Object.entries(v);
+    const d = el("details"); d.open = depth > 0; d.setAttribute("role", "treeitem");
+    const s = el("summary");
+    s.append(keyPart(key), el("span", "p", arr ? "[" : "{"),
+      el("span", "count", ` ${entries.length} ${arr ? (entries.length === 1 ? "item" : "items") : (entries.length === 1 ? "key" : "keys")} `),
+      el("span", "p", arr ? "]" : "}"));
+    if (!arr && typeof v.id === "string") s.append(el("span", "count", "  "), el("span", "s", v.id));   // a list item by its id
+    const kids = el("div", "kids"); kids.setAttribute("role", "group");
+    for (const [k, x] of entries) kids.append(node(k, x, depth - 1));
+    d.append(s, kids);
+    return d;
+  }
+
+  const tree = document.getElementById("tree");
+  for (const [k, v] of Object.entries(doc)) tree.append(node(k, v, k === "status" ? 0 : 1));
+  const sys = doc.system || {};
+  const meta = document.getElementById("meta");
+  for (const [label, val] of [["status", doc.status], ["rules", sys.rules_version], ["model", sys.model_version], ["as of", sys.as_of]]) {
+    if (val == null) continue;
+    meta.append(el("span", "", `${label} `), el("b", "", String(val)), el("span", "", "   "));
+  }
+  document.getElementById("open-all").onclick = () => tree.querySelectorAll("details").forEach((d) => { d.open = true; });
+  document.getElementById("close-all").onclick = () => tree.querySelectorAll("details").forEach((d) => { d.open = false; });
+</script>
+</body>
+</html>
