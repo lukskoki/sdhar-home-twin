@@ -643,3 +643,45 @@ version is always replaced, whatever its coverage.
 |---|---|---|
 | `python -m pytest backend/tests` | Claude | 177 passed, 1 skipped |
 | Prefill re-run (32 resident-days) | Claude | every stored row has metrics_version 7a809863d4ab (32 of 32 in the database, none missing); 24 June now from the new run (coverage 8.3 %), steps not computable, 100 % unobserved |
+
+## Session 2: 3 Dec 2026, PR feat/portal-simple (the care portal as one calm view)
+
+### What Alex asked for
+The care portal at /app/ (written by lukskoki) as one simple dashboard: no login, no sidebar, a top
+bar with the name and the replay clock, the resident switch, then only "Today so far" (activity lane
+only) and that resident's alerts. The alerts, home and validation pages stay, reachable by address.
+
+### What Claude generated
+- `frontend/app/js/main.js` rewritten as a top bar (brand, one-line home clock) and a router without
+  accounts; `/app/` and `#/` open `#/residents/user1`; the theme is fixed to dark (no switch).
+- Deleted `js/auth.js` and `js/pages/signin.js`; removed the demo scenarios (only reachable from the
+  account menu) from `js/data.js`.
+- `js/pages/residents.js`: only the switch, Today so far and Alerts; removed the status sentence,
+  the four numbers, the last days, the routines, the alert list beside the page and their fetches
+  (`/api/metrics`, `/api/limits`); a one-line empty state for no alerts.
+- `js/charts.js`: the day chart draws only the activity lane, 150 px tall; the room, heart rate and
+  steps lanes and their tooltip rows are gone.
+- `css/app.css`: top bar and the calm column (max 1100 px); sidebar, sign-in and removed panel
+  styles deleted; the alerts page's list sits under the sticky top bar.
+- `docs/frontend-app.md`: no accounts, what the page shows, the hidden routes.
+
+### What Alex must review
+- The pages still take a `banner` argument, which main.js now passes empty: it only carried the
+  demo-scenario notice. Removing it would touch alerts.js, home.js and validation.js.
+- The dark theme is now fixed (there is no switch any more); the light tokens stay in tokens.css.
+- `core.js` keeps `openMenu` and `openDialog` (shared helpers, now unused) and ui.css their styles.
+- The resident view's alerts count only alerts of that resident: a sensor alert (no resident) shows
+  only on `#/alerts`.
+- Review by lukskoki (author of the portal) on the PR.
+
+### What was checked
+| Check | By | Result |
+|---|---|---|
+| `/app/` and `#/sign-in` land on Resident 1, no sign-in, no sidebar or user card | Claude | yes (headless Chrome, the branch's files copied into the running backend) |
+| Switch, zoom by drag, Whole day, List view, alert row opens `#/alerts/<id>`, "Home Twin" goes back | Claude | all work; no console errors |
+| Live updates over `/ws` | Claude | frames arrive, the top-bar clock moves |
+| `#/alerts`, `#/validation`, `#/home` by address | Claude | all render under the top bar |
+| Alerts heading at 1280×720 without scrolling; 1920×1080 | Claude | heading ends at 547 px of 720; 1920 centred, no overflow |
+| `python -m pytest backend/tests` | Claude | 191 passed, 3 skipped (no backend change) |
+
+**Reviewed by:**

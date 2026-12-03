@@ -1,9 +1,9 @@
-// SVG charts drawn at the width they are shown at: one resident's day (activity, room, heart rate, steps),
+// SVG charts drawn at the width they are shown at: one resident's day (the activity),
 // a row of daily bars with the usual value, and a routine's window. Thin marks, 2 px lines, a hairline grid,
 // tooltips on hover, and every chart has a list or table beside it for keyboards and screen readers.
 
-import { clock, esc, num, minutes, showTip, hideTip, onWidth } from "./core.js";
-import { activityName, groupClass, roomName, ROOMS, GROUPS } from "./words.js";
+import { clock, esc, minutes, showTip, hideTip, onWidth } from "./core.js";
+import { activityName, groupClass, GROUPS } from "./words.js";
 
 const grown = new Set();   // charts grow once per session (rules 9.1)
 const growOnce = (key) => { if (grown.has(key)) return ""; grown.add(key); return " chart-grow"; };
@@ -16,10 +16,9 @@ export function mount(el, fn, after = null) {
 }
 
 // ---------------------------------------------------------------- one resident's day
-const LANE = { act: 24, rooms: 7 * 14, hr: 64, steps: 34 };
-const DAY_L = 100;   // the label column: lane names on the left, heart rate ticks right-aligned beside the plot
+const LANE = { act: 150 };   // the one lane, tall: the day's activity is what the page is about
+const DAY_L = 100;   // the label column: the lane's name on the left
 const DAY_R = 6;
-const GAP = 16;
 const STRIP = 14;   // the whole-day strip under a zoomed chart; its hit area reaches 7 px past it on both sides
 export const MIN_SPAN = 10;   // the narrowest stretch of the day the chart zooms to, in minutes
 /** a time of day for a range's end: 1440 is "24:00", not "00:00" */
@@ -30,20 +29,7 @@ const kbd = { m: null, live: false };   // the keyboard's minute, and whether th
 addEventListener("pointerdown", () => { kbd.live = false; }, true);
 const fine = { at: null, v: null };   // after a move: the exact view (between whole minutes) of the stretch in the address
 
-/** steps in bins of `size` minutes, from the band's daily counter ([minute, count] where it changed) */
-function stepBins(steps, size) {
-  const out = new Array(Math.ceil(1440 / size)).fill(0);
-  let prev = 0;
-  for (const [i, c] of steps || []) {
-    out[Math.min(out.length - 1, Math.floor(i / size))] += c >= prev ? c - prev : c;
-    prev = c;
-  }
-  return out;
-}
-/** bars per hour for the whole day, finer as the chart zooms in */
-const binFor = (span) => (span > 720 ? 60 : span > 240 ? 15 : span > 60 ? 5 : 1);
-
-/** the activity, room, heart rate and step count of one local day (minutes 0 to 1440), from `zoom[0]` to
+/** the activity of one local day (minutes 0 to 1440), from `zoom[0]` to
  *  `zoom[1]` when zoomed. Drag across it (or use + and − on the focused chart) to zoom into a stretch. Zoomed,
  *  it moves along the day with a sideways scroll, a drag on the whole-day strip under it, or the arrows and
  *  Page Up/Down. `onZoom([from, to])` or `onZoom(null)` (the whole day) asks the page to redraw it, and
@@ -55,19 +41,12 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
   let [v0, v1] = zoom && fine.at?.[0] === zoom[0] && fine.at[1] === zoom[1] ? fine.v : zoom || [0, 1440];
   const span = v1 - v0;
   const zoomed = span < 1440;
-  const bin = binFor(span);
-  const bins = stepBins(res.steps, bin);
-  const bpmVals = (res.bpm || []).filter((v) => v != null);
-  const lo = bpmVals.length ? Math.min(40, Math.floor(Math.min(...bpmVals) / 10) * 10) : 40;
-  const hi = bpmVals.length ? Math.max(100, Math.ceil(Math.max(...bpmVals) / 10) * 10) : 100;
-  const stepMax = Math.max((100 * bin) / 60, 5, ...bins);   // the day's tallest bar, so moving along never rescales them
   const at = (arr, m) => arr.find((s) => s.from <= m && m < s.to);
   const clipId = `day-clip-${String(res.user).replace(/[^\w-]/g, "")}`;
 
   const draw = (W) => {
     const L = DAY_L, PW = W - L - DAY_R;
     const x = (m) => L + ((m - v0) / span) * PW;
-    const b0 = Math.max(0, Math.floor(v0 / bin)), b1 = Math.min(bins.length, Math.ceil(v1 / bin));   // the bins in view
     let y = 0;
     const out = [];    // labels, grid and axes
     const plot = [];   // the data, clipped to the plot when zoomed
@@ -80,58 +59,7 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
       if (s.to <= v0 || s.from >= v1) continue;
       plot.push(`<rect class="${groupClass(s.group)}${s.kind === "low" ? " g-unsure" : ""}" x="${x(s.from)}" y="${y}" width="${Math.max(0.6, x(s.to) - x(s.from))}" height="${LANE.act}"/>`);
     }
-    y += LANE.act + GAP;
-
-    // rooms: one row per room, a 2 px line where they were
-    const rowH = LANE.rooms / ROOMS.length;
-    const rowY = Object.fromEntries(ROOMS.map(([k], i) => [k, y + i * rowH + rowH / 2]));
-    ROOMS.forEach(([k, n]) => {
-      out.push(`<text x="0" y="${rowY[k] + 4}">${esc(n)}</text>`);
-      out.push(`<line class="grid-line" x1="${L}" x2="${L + PW}" y1="${rowY[k]}" y2="${rowY[k]}" opacity="0.6"/>`);
-    });
-    let prev = null;
-    const path = [];
-    for (const s of res.rooms || []) {
-      if (s.room == null || rowY[s.room] == null || s.to < v0 || s.from > v1) { prev = null; continue; }
-      const yy = rowY[s.room];
-      if (prev && prev.to === s.from) path.push(`L${x(s.from).toFixed(1)},${yy}`);
-      else path.push(`M${x(s.from).toFixed(1)},${yy}`);
-      path.push(`L${x(s.to).toFixed(1)},${yy}`);
-      prev = s;
-    }
-    plot.push(`<path class="series" d="${path.join("")}" stroke-width="2"/>`);
-    y += LANE.rooms + GAP;
-
-    // heart rate: the minutes in view, and one on each side so the line runs to the edges
-    label("Heart rate", y, LANE.hr);
-    const yHr = (v) => y + LANE.hr - ((v - lo) / (hi - lo)) * LANE.hr;
-    for (const t of [lo, (lo + hi) / 2, hi]) {
-      out.push(`<line class="grid-line" x1="${L}" x2="${L + PW}" y1="${yHr(t)}" y2="${yHr(t)}"/>`);
-      out.push(`<text x="${L - 6}" y="${yHr(t) + 4}" text-anchor="end">${Math.round(t)}</text>`);
-    }
-    const bpm = res.bpm || [];
-    const hp = [];
-    let pen = false;
-    for (let i = Math.max(0, Math.floor(v0) - 1); i < Math.min(bpm.length, Math.ceil(v1) + 1); i++) {
-      const v = bpm[i];
-      if (v == null) { pen = false; continue; }
-      hp.push(`${pen ? "L" : "M"}${x(i + 0.5).toFixed(1)},${yHr(v).toFixed(1)}`);
-      pen = true;
-    }
-    plot.push(`<path class="series" d="${hp.join("")}" stroke-width="1.5"/>`);
-    y += LANE.hr + GAP;
-
-    // steps per hour, or per 15, 5 or 1 minutes when zoomed in
-    label("Steps", y, LANE.steps);
-    for (let b = b0; b < b1; b++) {
-      const v = bins[b];
-      if (!v) continue;
-      const bh = Math.max(2, (v / stepMax) * LANE.steps);
-      const bx = x(b * bin) + 1, bw = Math.max(1, x((b + 1) * bin) - x(b * bin) - 2);
-      plot.push(`<rect class="bar${zoomed ? "" : growOnce(`steps-${res.user}-${b}`)}" x="${bx.toFixed(1)}" y="${(y + LANE.steps - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2"/>`);
-    }
-    out.push(`<line class="axis-line" x1="${L}" x2="${L + PW}" y1="${y + LANE.steps}" y2="${y + LANE.steps}"/>`);
-    y += LANE.steps + 6;
+    y += LANE.act + 6;
 
     // time axis: the finest step whose labels stay 60 px apart ("00:00" is about 34 px wide)
     const every = TICKS.find((s) => (s / span) * PW >= 60) ?? 720;
@@ -192,15 +120,8 @@ export function dayChart(el, res, { nowMin = null, zoom = null, onZoom = () => {
 
   /** the minute in words, in the tooltip at (cx, cy) */
   const readout = (m, cx, cy) => {
-    const a = at(res.activity || [], m), rm = at(res.rooms || [], m), hr = res.bpm?.[m];
-    const bi = Math.floor(m / bin);
-    const stepsLabel = bin === 60 ? "Steps that hour" : bin === 1 ? "Steps that minute" : `Steps ${clock(bi * bin)} to ${clockTo((bi + 1) * bin)}`;
-    const rows = [
-      ["Activity", a ? `${activityName(a.activity)}${a.kind === "low" ? " (unsure)" : ""}` : "No estimate"],
-      ["Room", rm?.room ? roomName(rm.room) : "Not placed"],
-      ["Heart rate", hr != null ? `${Math.round(hr)} bpm` : "No reading"],
-      [stepsLabel, num(bins[bi] || 0)],
-    ];
+    const a = at(res.activity || [], m);
+    const rows = [["Activity", a ? `${activityName(a.activity)}${a.kind === "low" ? " (unsure)" : ""}` : "No estimate"]];
     showTip(`<strong>${clock(m)}</strong>${rows.map(([k, v]) => `<div class="tip-row"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}`, cx, cy);
   };
   /** the crosshair and readout at an x on the plot, as a pointer points there */

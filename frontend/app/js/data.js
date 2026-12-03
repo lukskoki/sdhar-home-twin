@@ -1,5 +1,4 @@
-// Data hooks: the only module that talks to the backend (docs/backend.md). Pages ask for data here, so
-// every page can also be shown in the demo scenarios of rules 12 (nothing connected, data arriving).
+// Data hooks: the only module that talks to the backend (docs/backend.md). Pages ask for data here.
 
 import { setZone } from "./core.js";
 import { setSensors } from "./words.js";
@@ -8,19 +7,6 @@ import { setSensors } from "./words.js";
 function prime(s) {
   if (s) { setZone(s.tz); setSensors(s.health?.sensors); }
   return s;
-}
-
-const store = (() => { try { return window.sessionStorage; } catch { return null; } })();
-export const SCENARIOS = [
-  ["live", "Live data", "What the twin reports now"],
-  ["arriving", "Data arriving", "The replay has just started: no estimate and no history yet"],
-  ["offline", "Nothing connected", "The twin's service does not answer"],
-];
-export function scenario() {
-  try { return store?.getItem("care.scenario") || "live"; } catch { return "live"; }
-}
-export function setScenario(s) {
-  try { s === "live" ? store?.removeItem("care.scenario") : store?.setItem("care.scenario", s); } catch { /* the page still works without it */ }
 }
 
 export class ApiError extends Error {
@@ -38,15 +24,13 @@ export class ApiError extends Error {
 
 const cache = new Map();
 async function get(path, { fresh = false, ttl = 15000 } = {}) {
-  const sc = scenario();
-  if (sc === "offline") throw new ApiError("offline", "offline");
   const hit = cache.get(path);
   if (!fresh && hit && Date.now() - hit.t < ttl) return hit.p;
   const p = fetch(path, { headers: { accept: "application/json" } }).then(async (res) => {
     if (!res.ok) throw new ApiError(res.status, await res.text());
     const data = await res.json();
     if (path === "/api/state") prime(data);
-    return sc === "arriving" ? arriving(path, data) : data;
+    return data;
   }).catch((e) => {
     cache.delete(path);
     throw e instanceof ApiError ? e : new ApiError("offline", String(e));
@@ -68,7 +52,6 @@ export const getValidation = (o) => get("/api/validation", { ttl: 600000, ...o }
     every 10 s, or onFeed(null) when the backend does not report it. The twin's time only moves with
     messages, so a stopped replay or broker shows only here. */
 export function watchFeed(onFeed) {
-  if (scenario() === "offline") return () => {};
   let stopped = false;
   const tick = async () => {
     try { const s = await get("/api/status", { fresh: true }); if (!stopped) onFeed(s.feed || null); }
@@ -83,7 +66,6 @@ export function watchFeed(onFeed) {
     onState(state, push): push carries the backend's change counters (metrics_changes, alerts_changes);
     it is missing when the state came from polling. */
 export function live(onState, onStatus) {
-  if (scenario() === "offline") { onStatus("offline"); return () => {}; }
   let ws = null, closed = false, retry = 1000, poll = null, fails = 0, timer = null;
   const fallback = () => {
     if (poll) return;
@@ -104,7 +86,7 @@ export function live(onState, onStatus) {
       got = true; fails = 0; retry = 1000;
       onStatus("live");
       prime(m.state);
-      onState(scenario() === "arriving" ? arriving("/api/state", m.state) : m.state, m);
+      onState(m.state, m);
     };
     ws.onclose = () => {
       if (closed) return;
@@ -116,23 +98,4 @@ export function live(onState, onStatus) {
   };
   open();
   return () => { closed = true; clearTimeout(timer); ws?.close(); clearInterval(poll); };
-}
-
-/** the "data arriving" scenario: a replay that has just started, before the model's first estimate */
-function arriving(path, data) {
-  const d = structuredClone(data);
-  if (path === "/api/state") {
-    for (const r of d.residents || []) {
-      r.estimate = null; r.last_known_estimate = null;
-      r.band = { bpm: null, last_ts: null, alive: false };
-    }
-    d.watching = []; d.alerts = [];
-    d.arriving = { started: d.now, wait_min: 120, done: 0.35 };
-  } else if (path === "/api/alerts") { d.active = []; d.recent = []; }
-  else if (path === "/api/alerts/history") { d.alerts = []; }
-  else if (path === "/api/metrics") { d.days = []; d.live = []; }
-  else if (path.startsWith("/api/day")) {
-    for (const r of d.residents || []) { r.activity = []; r.rooms = []; r.bpm = []; r.steps = []; r.location = []; r.shown_minutes = 0; }
-  } else if (path === "/api/validation") { d.days = []; d.confusion = {}; d.location = {}; }
-  return d;
 }
