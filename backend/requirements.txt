@@ -4,6 +4,7 @@ numpy==2.5.5
 pandas==3.1.1
 PyYAML==6.0.3
 fastapi==0.165.0
+opentelemetry-api==1.45.0  # pinned: with 1.46.0, fastapi 0.165 answers every request with 500
 uvicorn==0.54.0
 websockets==17.4          # the dashboard's /ws: plain uvicorn has no WebSocket support
 paho-mqtt==2.2.0

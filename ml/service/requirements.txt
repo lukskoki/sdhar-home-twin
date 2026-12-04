@@ -8,5 +8,6 @@ scikit-learn==1.9.1
 lightgbm==4.7.0
 PyYAML==6.0.3
 fastapi==0.165.0
+opentelemetry-api==1.45.0  # pinned: with 1.46.0, fastapi 0.165 answers every request with 500
 uvicorn==0.54.0
 paho-mqtt==2.2.0
