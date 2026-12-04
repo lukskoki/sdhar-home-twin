@@ -9,13 +9,13 @@ import { $, esc, route, time, day, minutes } from "./core.js";
 import { icon } from "./icons.js";
 import { live, watchFeed, forget } from "./data.js";
 import * as residents from "./pages/residents.js";
-import * as history from "./pages/history.js";
+import * as historyPage from "./pages/history.js";
 import * as sensors from "./pages/sensors.js";
 import * as alerts from "./pages/alerts.js";
 import * as home from "./pages/home.js";
 import * as validation from "./pages/validation.js";
 
-const PAGES = { residents, history, sensors, alerts, home, validation };
+const PAGES = { residents, history: historyPage, sensors, alerts, home, validation };
 // the side tabs; a page without a tab of its own lights the tab it belongs to (an alert: History)
 const TABS = [["residents", "Live data", "activity", "#/residents/user1"], ["history", "History", "calendar", "#/history"],
   ["sensors", "Sensor data", "gauge", "#/sensors"]];

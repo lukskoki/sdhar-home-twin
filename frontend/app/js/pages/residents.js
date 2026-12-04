@@ -66,7 +66,7 @@ export async function render(root, { route, banner }) {
       const running = !state.clock?.paused;
       if (jumped) refresh(d, { day: true, now: true });
       else if (changed || (!push && running && Date.now() - d.refreshedAt > 30000)) refresh(d, { day: running });
-      else if (running && Date.now() - d.dayAt > 60000) loadDay(d, true);
+      else if (running && dayDue(d, state)) loadDay(d, true);
     },
     destroy() { d.dead = true; clearTimeout(d.timer); },
   };
@@ -101,10 +101,22 @@ async function refresh(d, { day = false, now = false } = {}) {
   }
 }
 
+// today's chart follows the twin's clock: fetched again every DAY_EVERY_SIM_MS of simulated time, but not
+// more often than DAY_MIN_REAL_MS of real time (at 60x every 5 s, at 900x every 3 s), and at least every minute
+const DAY_EVERY_SIM_MS = 5 * 60000;
+const DAY_MIN_REAL_MS = 3000;
+function dayDue(d, state) {
+  const real = Date.now() - d.dayAt;
+  if (d.dayLoading || real < DAY_MIN_REAL_MS) return false;
+  return real > 60000 || new Date(state.now) - (d.daySim || 0) >= DAY_EVERY_SIM_MS;
+}
+
 /** the live day of both residents; a newer request always wins over an older one */
 async function loadDay(d, fresh = false) {
   const seq = ++d.daySeq;
   const date = d.today;
+  d.daySim = d.state?.now ? new Date(d.state.now) : 0;
+  d.dayLoading = true;
   try {
     const day = await getDay(date, { fresh });
     if (seq !== d.daySeq || d.dead) return;
@@ -114,6 +126,7 @@ async function loadDay(d, fresh = false) {
     d.dayError = e;
   }
   d.dayAt = Date.now();
+  if (seq === d.daySeq) d.dayLoading = false;
   drawToday(d);
 }
 
