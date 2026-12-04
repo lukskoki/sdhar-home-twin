@@ -2,9 +2,9 @@
 
 The backend is the twin's representation model. It reads everything on `home/#`, keeps the
 twin's state with a pure `transition(state, message)`, stores the history in SQLite, and serves the
-dashboard and a REST/WebSocket API on port 8020. It is the `backend` service of
-[docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the dashboard
-in [frontend/](../frontend).
+care portal and a REST/WebSocket API on port 8020. It is the `backend` service of
+[docker-compose.yml](../docker-compose.yml): the code is in [backend/](../backend), the care portal
+in [frontend/app/](../frontend/app) ([frontend-app.md](frontend-app.md)).
 
 Status: all five slices are done: the state, data quality, the "now" tiles, alerts, the
 `home/twin/...` MQTT contract, the daily care metrics with their prefill, the trends, and the
@@ -15,7 +15,7 @@ the routine estimate during house gaps (B13).
 
 ```bash
 docker compose up -d --build
-open http://localhost:8020          # the dashboard (times in Europe/Madrid)
+open http://localhost:8020          # the care portal (times in Europe/Madrid); /app/ redirects here
 curl localhost:8020/api/state       # the same state as JSON; API docs at http://localhost:8020/docs
 docker compose run --rm prefill     # before a demo: play days 48-62 once at 3600x (~6 min) to fill the history
 docker compose run --rm e2e         # check the whole stack through the backend (~1 min)
@@ -42,6 +42,10 @@ coverage guard below).
 | `WS /ws` | pushes the state whenever it changes (at most twice a real second), with `metrics_changes` (and `alerts_changes`) so the page refetches the days and the alert history when they change |
 
 ## The dashboard
+
+**Not served any more.** Since 4 Dec 2026 the backend serves only the care portal, at
+http://localhost:8020/ ([frontend-app.md](frontend-app.md)). This first dashboard's files stay in
+`frontend/` (index.html, app.js, timeline.js, trends.js, validation.js); what follows describes them.
 
 Visual first, text on demand. On top, **Today** (or the day picked): per resident one 24-hour
 timeline in Madrid time (`GET /api/day`, [frontend/timeline.js](../frontend/timeline.js)):

@@ -124,7 +124,8 @@ ml/                    the activity model: training pipeline, model service, Doc
   tests/               unit tests and the replay -> model chain
   README.md            the ML pipeline: data, features, experiments, training
 backend/               the twin: state and rules (twin/), store, service, API, Dockerfile, tests/
-frontend/              the dashboard the backend serves (static HTML/JS, Chart.js vendored, no build step)
+frontend/app/          the care portal the backend serves at / (static HTML/JS, no build step);
+                       frontend/ itself holds the first dashboard, no longer served
 common/                shared by replay and ml: dataset preparation (data.py), sensors.yaml,
                        paths and names (schema.py), MQTT topics and messages (bus.py)
 ```

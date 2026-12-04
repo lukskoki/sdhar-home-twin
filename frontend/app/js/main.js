@@ -96,7 +96,7 @@ function stopLive() {
 /** start again from the service: "Try again" on a page that did not load */
 function reload() { forget(); stopLive(); render(true); }
 
-// ---- the router: /app/ and #/ open Resident 1 ----
+// ---- the router: / and #/ open Resident 1 ----
 async function render(force = false) {
   const r = route();
   if (!r.parts.length || !PAGES[r.parts[0]]) { history.replaceState(null, "", "#/residents/user1"); return render(force); }

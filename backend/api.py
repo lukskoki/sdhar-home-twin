@@ -24,7 +24,8 @@
                       versions and example messages from its real outputs
   GET  /api/sos/view  the same document as an HTML page (pretty-printed, collapsible, works offline)
   WS   /ws            pushes the state whenever it changes (at most service.ws_pushes_per_s a second)
-  GET  /              the dashboard (frontend/), times shown in Europe/Madrid
+  GET  /              the care portal (frontend/app/, docs/frontend-app.md), times in Europe/Madrid;
+                      /app/... (its old address) redirects there
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import sos as sos_doc, validation
@@ -45,7 +47,8 @@ from backend.store import (alert_history, daily_rows, day_alerts, latest_run_wit
 from backend.twin import detail as day_detail, timeline, views
 from backend.twin.metrics import day_span
 
-FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+# the care portal is the only page served; the first dashboard (frontend/index.html) is not served any more
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend" / "app"
 
 
 def local_date_range(from_: str | None, to: str | None, start: str | None, end: str | None) -> tuple:
@@ -205,6 +208,12 @@ def create_app(service: TwinService, pushes_per_s: float = 2.0, frontend: Path =
         if not request.url.path.startswith("/api"):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
+
+    # the portal's old address: a bookmark of /app/ (its #/... route is kept by the browser) opens the portal at /
+    @app.get("/app", include_in_schema=False)
+    @app.get("/app/{rest:path}", include_in_schema=False)
+    def old_portal_address(rest: str = "") -> RedirectResponse:
+        return RedirectResponse(f"/{rest}", status_code=301)
 
     if frontend.exists():
         app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

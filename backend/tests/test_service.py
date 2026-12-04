@@ -71,7 +71,11 @@ def test_api_serves_state_status_and_limits(service):
     assert client.get("/api/limits").json()["house_gap_s"] == 1800.0
     with client.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "state"
-    assert "SDHAR-HOME twin" in client.get("/").text
+    page = client.get("/")
+    assert "<title>Home Twin</title>" in page.text and 'src="js/main.js"' in page.text   # the care portal, at /
+    moved = client.get("/app/", follow_redirects=False)
+    assert moved.status_code == 301 and moved.headers["location"] == "/"
+    assert client.get("/app/js/main.js", follow_redirects=False).headers["location"] == "/js/main.js"
 
 
 def test_a_bad_message_raises_for_the_worker_to_count(service):

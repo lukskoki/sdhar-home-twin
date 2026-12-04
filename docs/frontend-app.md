@@ -1,12 +1,12 @@
 # The care portal
 
-A second front end for the twin, at **http://localhost:8020/app/**: one calm care view for the person
+The twin's front end, at **http://localhost:8020/**: one calm care view for the person
 who looks after the residents, in three side tabs: **Live data** (one resident at a time, their
 activity today and their alerts), **History** (every alert by resident and day) and **Sensor data**
 (the sensors' health and the ones that failed repeatedly). There is no sign-in and there are no
-accounts. The
-first dashboard at `/` stays as it was. The backend serves both (`frontend/` is mounted as static
-files), so there is nothing to build: plain HTML, CSS and JavaScript modules, no framework.
+accounts. It is the only page the backend serves (`frontend/app/` is mounted at `/`; the old address
+`/app/...` redirects there, and the first dashboard in `frontend/` is not served any more), so there
+is nothing to build: plain HTML, CSS and JavaScript modules, no framework.
 
 ## Open it
 
@@ -14,8 +14,8 @@ files), so there is nothing to build: plain HTML, CSS and JavaScript modules, no
 docker compose up -d --build        # or start the backend as in backend.md
 ```
 
-Then open http://localhost:8020/app/ in a browser. It opens on Resident 1 straight away (`/app/` and
-`#/` both go to `#/residents/user1`). The portal always uses its dark theme.
+Then open http://localhost:8020 in a browser. It opens on Resident 1 straight away (`/` and `#/` both
+go to `#/residents/user1`). The portal always uses its dark theme.
 
 ## The views
 
